@@ -17,6 +17,12 @@ export function keycap({ width, height }, label = "") {
     <rect x="5" y="5" ${size}${face}/>${glyph}`;
 }
 
+// Keep the click target the full size of the key. The SVG contains the
+// spacing, rounded face and lower edge, just as it does in the preview.
+export function keycapArt(width, height) {
+  return `<svg class="keycap" viewBox="0 0 ${width} ${height}" aria-hidden="true">${keycap({ width, height })}</svg>`;
+}
+
 export const brand = "Kmap";
 
 export function logoSvg() {

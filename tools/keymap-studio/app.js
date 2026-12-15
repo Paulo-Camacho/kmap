@@ -1,4 +1,4 @@
-import { keyboardPreview, keycap } from "./wordmark.js";
+import { keyboardPreview, keycap, keycapArt } from "./wordmark.js";
 import { StudioClient } from "./client.js";
 import { BatteryMonitor, deviceKey, isStudioReady, selectBluetoothDevice } from "./battery.js";
 import { parseCombos, writeCombos, comboAppliesToLayer } from "./combos.js";
@@ -858,8 +858,9 @@ function renderKeyboard() {
     el.dataset.position = String(position);
     el.style.left = `${(key.x - bounds.minX) * UNIT}px`;
     el.style.top = `${(key.y - bounds.minY) * UNIT}px`;
-    el.style.width = `${key.width * UNIT - 3}px`;
-    el.style.height = `${key.height * UNIT - 3}px`;
+    el.style.width = `${key.width * UNIT}px`;
+    el.style.height = `${key.height * UNIT}px`;
+    el.innerHTML = keycapArt(key.width, key.height);
     if (key.r) {
       el.style.transformOrigin = `${(key.rx - key.x) * UNIT}px ${(key.ry - key.y) * UNIT}px`;
       el.style.transform = `rotate(${key.r / 100}deg)`;
@@ -1281,8 +1282,9 @@ function renderPicks() {
     const button = keyButton(usage);
     button.textContent = button.textContent.replace(/^R /, "");
     const { length } = button.textContent;
-    button.style.cssText = `--x:${x};--y:${y};--w:${w};--size:${length < 2 ? .37 : length < 5 ? .28 : .25}`;
+    button.style.cssText = `--x:${x};--y:${y};--w:${w};--size:${length < 2 ? .44 : length < 4 ? .35 : .3}`;
     if (WIDE.test(button.textContent)) button.classList.add("wide");
+    button.insertAdjacentHTML("afterbegin", keycapArt(w * 100, 100));
     return button;
   }));
 
@@ -1323,7 +1325,10 @@ function renderTray() {
   $("tray").hidden = !open;
   $("tray").inert = !canEdit();
   $("board-instruction").hidden = keymap ? open || state.typing || !editorReady() : state.panel !== "combos";
-  if (!open) return;
+  if (!open) {
+    showTrayActions(false);
+    return;
+  }
 
   const binding = selectedBinding();
   const { tap, hold, fixed } = splitBinding(binding, state.behaviors);
@@ -1353,8 +1358,11 @@ function renderTray() {
     button.disabled = holding && "tapOnly" in button.dataset;
     button.tabIndex = -1;
   }
-  const stop = document.activeElement?.closest?.(".pick") ?? $("tray-picks").querySelector(".pick.now") ?? $("tray-picks").querySelector(".pick");
-  if (stop) stop.tabIndex = 0;
+  // Each group remains reachable by Tab even when only one is visible.
+  for (const group of [$("tray-keys"), $("tray-more")]) {
+    const stop = group.querySelector(".pick:enabled:focus, .pick:enabled.now") ?? group.querySelector(".pick:enabled");
+    if (stop) stop.tabIndex = 0;
+  }
 
   $("tray-picks").hidden = state.trayForm;
   $("tray-form").hidden = !state.trayForm;
@@ -1436,6 +1444,13 @@ for (const slot of ["tap", "hold"]) {
   $(`slot-${slot}`).addEventListener("click", () => { state.slot = slot; renderTray(); });
 }
 $("tray-close").addEventListener("click", deselectKey);
+function showTrayActions(show) {
+  $("tray-picks").classList.toggle("show-actions", show);
+  $("tray-view").textContent = show ? "Show keys" : "Show actions";
+}
+$("tray-view").addEventListener("click", () => {
+  showTrayActions(!$("tray-picks").classList.contains("show-actions"));
+});
 
 for (const [name, bit] of [["Ctrl", 0x01], ["Shift", 0x02], ["Alt", 0x04], ["Super", 0x08]]) {
   const button = Object.assign(document.createElement("button"), { type: "button", textContent: name });
@@ -1444,7 +1459,7 @@ for (const [name, bit] of [["Ctrl", 0x01], ["Shift", 0x02], ["Alt", 0x04], ["Sup
   $("tray-mods").append(button);
 }
 
-// One Tab stop for the whole tray; arrow keys move to the nearest pick that way.
+// Arrow keys move to the nearest visible pick in that direction.
 $("tray-picks").addEventListener("keydown", (event) => {
   const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key] ?? [];
   if (dx === undefined || !event.target.matches(".pick")) return;
@@ -1453,6 +1468,7 @@ $("tray-picks").addEventListener("keydown", (event) => {
   const [x, y] = middle(event.target);
   let best = null;
   for (const pick of $("tray-picks").querySelectorAll(".pick:enabled")) {
+    if (!pick.getClientRects().length) continue;
     const [px, py] = middle(pick);
     const ahead = (px - x) * dx + (py - y) * dy;
     const aside = Math.abs((px - x) * dy) + Math.abs((py - y) * dx);
@@ -1461,7 +1477,7 @@ $("tray-picks").addEventListener("keydown", (event) => {
     if (!best || distance < best.distance) best = { pick, distance };
   }
   if (!best) return;
-  event.target.tabIndex = -1;
+  best.pick.closest(".tray-keys, .tray-more").querySelector(".pick[tabindex='0']")?.setAttribute("tabindex", "-1");
   best.pick.tabIndex = 0;
   best.pick.focus();
 });
@@ -1538,6 +1554,7 @@ function renderFind() {
     option.addEventListener("mousedown", (event) => { event.preventDefault(); takeMatch(match); });
     host.append(option);
   });
+  host.children[matchIndex]?.scrollIntoView({ block: "nearest" });
 }
 
 function clearFind() {
@@ -1558,7 +1575,8 @@ $("find-key").addEventListener("input", (event) => {
 });
 $("find-key").addEventListener("blur", clearFind);
 $("find-key").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") takeMatch(matches[matchIndex]);
+  if (event.isComposing) return;
+  if (event.key === "Enter" && matches.length) takeMatch(matches[matchIndex]);
   else if (event.key === "Escape" && event.target.value) clearFind();
   else if (event.key === "Escape") deselectKey();
   else if (matches.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
@@ -2198,6 +2216,13 @@ $("typing-toggle").addEventListener("click", () => setTyping(!state.typing));
 $("typing-stop").addEventListener("click", () => setTyping(false));
 
 window.addEventListener("keydown", (event) => {
+  if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing
+      && !$("tray").hidden && !$("tray").inert && !$("dialog").open && !document.querySelector(":popover-open")
+      && !event.target.closest?.("input, select, textarea, [contenteditable]")) {
+    event.preventDefault();
+    $("find-key").focus();
+    return;
+  }
   // Escape closes the tray. Not during the typing test (Escape is a key worth
   // testing), not while a menu is open (it closes that), and not from inside a
   // field, where it already means "clear this".
