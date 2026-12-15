@@ -1,3 +1,4 @@
+import { keyboardPreview, keycap } from "./wordmark.js";
 import { StudioClient } from "./client.js";
 import { BatteryMonitor, deviceKey, isStudioReady, selectBluetoothDevice } from "./battery.js";
 import { parseCombos, writeCombos, comboAppliesToLayer } from "./combos.js";
@@ -399,6 +400,12 @@ async function loadAll() {
   renderAll();
   try {
     const cached = state.behaviorEpoch === epoch ? state.behaviors : null;
+    // Bluetooth can show the unlock prompt using the name from Linux.
+    // Confirm the firmware identity before enabling any editing tools.
+    if (client.bluetooth && cached === null) {
+      const { info } = await read("core", core.getDeviceInfo());
+      state.deviceName = info.name;
+    }
     const { layouts, catalog, keymap, unsaved } = await readStudioKeymap(read, cached, onProgress);
     checkLoad();
     useLayouts(layouts);
@@ -2769,41 +2776,26 @@ function renderKeyboardSwitcher(name) {
   }
 }
 
-// The idle illustration is just a wordmark. Draw the real key geometry
-// as soon as Studio returns it, before the bindings are ready to edit.
-const wordmark = [
-  Array(12).fill(1),
-  Array(12).fill(1),
-  [1.75, ...Array(8).fill(1), 2.25],
-  [1.25, 1.25, 1.25, 4.5, 1.25, 1.25, 1.25],
-].flatMap((widths, row) => {
-  let x = 0;
-  return widths.map((width, index) => {
-    const label = row === 1 ? "kmap"[index - 4] : "";
-    const key = { x, y: row * 100, width: width * 100, height: 100, label };
-    x += key.width;
-    return key;
-  });
-});
-
+// Replace the branded preview as soon as Studio returns the board geometry.
 let previewKeys;
 function renderPreview(layout, progress = 0) {
-  const keys = layout?.keys.length ? layout.keys : wordmark;
+  const keys = layout?.keys.length ? layout.keys : null;
   const svg = $("connection-preview");
   if (keys !== previewKeys) {
     previewKeys = keys;
+    if (!keys) {
+      svg.setAttribute("viewBox", "0 0 1200 400");
+      svg.innerHTML = keyboardPreview();
+      return;
+    }
     const { minX, minY, width, height } = boardBounds(keys);
     svg.setAttribute("viewBox", `${minX} ${minY} ${width} ${height}`);
     svg.innerHTML = keys.map(key => {
       const transform = key.r ? `rotate(${key.r / 100} ${key.rx} ${key.ry})` : "";
-      const size = `width="${key.width - 10}" height="${key.height - 16}" rx="14"`;
-      const label = key.label ? `<text x="${key.width / 2}" y="63">${key.label}</text>` : "";
-      return `<g transform="${transform} translate(${key.x} ${key.y})">
-        <rect x="5" y="11" ${size} class="base"/>
-        <rect x="5" y="5" ${size} class="${label ? "mark" : ""}"/>${label}</g>`;
+      return `<g transform="${transform} translate(${key.x} ${key.y})">${keycap(key)}</g>`;
     }).join("");
   }
-  if (keys !== wordmark) {
+  if (keys) {
     const count = Math.floor(progress * keys.length);
     for (const [i, key] of Array.from(svg.children).entries()) key.lastElementChild.classList.toggle("read", i < count);
   }
@@ -3042,10 +3034,15 @@ async function connectEditor(transport, { device, port } = {}) {
     }
     phase = "handshake";
     const epoch = client.connectionEpoch;
-    const info = await send("core", core.getDeviceInfo());
+    if (dev) {
+      identifiedName = dev.name || "Keyboard";
+    } else {
+      const { info } = await send("core", core.getDeviceInfo());
+      checkEditorSession(epoch);
+      identifiedName = info.name;
+    }
     const lock = await send("core", core.getLockState());
     checkEditorSession(epoch);
-    identifiedName = info.info.name;
     state.deviceName = identifiedName;
     state.studioVerified = true;
     state.locked = lock.locked;

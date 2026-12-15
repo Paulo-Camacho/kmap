@@ -1,4 +1,5 @@
 """Session isolation and byte-stream delivery; no keyboard required."""
+import sys
 import unittest
 import time
 from email.message import Message
@@ -7,6 +8,70 @@ from unittest.mock import Mock, patch
 
 from bluetooth_bridge import BluetoothBridge
 import serve
+
+# Exercise the native helper without requiring Linux, PyGObject or a keyboard.
+with patch.dict(sys.modules, {"gi": Mock(), "gi.repository": Mock()}):
+    import studio_linux
+
+
+class StudioTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.link = studio_linux.Transport("AA:11")
+        self.link.lost.wait = Mock()
+        self.link.call = Mock()
+
+    def snapshot(self, *, resolved=True, connected=True, notifying=False):
+        return {
+            "/board": {"org.bluez.Device1": {"Name": "Photon", "Address": "AA:11",
+                       "Connected": connected, "ServicesResolved": resolved}},
+            "/studio": {"org.bluez.GattService1": {"Device": "/board", "UUID": studio_linux.SERVICE_UUID}},
+            "/rpc": {"org.bluez.GattCharacteristic1": {"Service": "/studio",
+                     "UUID": studio_linux.RPC_UUID, "Notifying": notifying}},
+        }
+
+    def test_waits_for_discovery_then_releases_only_studio(self):
+        self.link._objects = Mock(side_effect=[
+            self.snapshot(resolved=False), self.snapshot(), self.snapshot(notifying=True)])
+        self.link.connect()
+        self.link.close()
+        self.assertEqual(self.link._objects.call_count, 3)
+        self.assertEqual([call.args[2] for call in self.link.call.call_args_list], ["StartNotify", "StopNotify"])
+
+    def test_subscription_failure_does_not_stop_notifications(self):
+        self.link._objects = Mock(return_value=self.snapshot())
+        self.link.call.side_effect = RuntimeError("Subscription failed")
+        with self.assertRaisesRegex(RuntimeError, "Subscription failed"):
+            self.link.connect()
+        self.link.close()
+        self.link.call.assert_called_once_with("/rpc", "org.bluez.GattCharacteristic1", "StartNotify")
+
+    def test_lost_connection_or_subscription_before_first_write(self):
+        for connected, expected in [(False, "connection closed"), (True, "notifications stopped")]:
+            with self.subTest(connected=connected):
+                link = studio_linux.Transport("Photon")
+                link.lost.wait = Mock()
+                link._objects = Mock(side_effect=[self.snapshot(), self.snapshot(connected=connected)])
+                link.call = Mock()
+                with self.assertRaisesRegex(RuntimeError, expected):
+                    link.connect()
+                link.close()
+                link.call.assert_called_once_with("/rpc", "org.bluez.GattCharacteristic1", "StartNotify")
+
+    @patch.object(studio_linux, "emit")
+    def test_sends_one_disconnect_with_bluez_reason_and_blocks_further_writes(self, emit):
+        self.link.device = "/board"
+        properties = Mock()
+        properties.unpack.return_value = ("org.bluez.Device1", {"Connected": False}, [])
+        self.link.properties_changed(None, None, "/board", None, None, properties, None)
+        signal = Mock()
+        signal.unpack.return_value = ("org.bluez.Reason.Remote", "Remote host disconnected")
+        self.link.disconnected(None, None, "/board", None, None, signal, None)
+        self.link._report_loss()
+        emit.assert_called_once()
+        self.assertIn("org.bluez.Reason.Remote", emit.call_args.args[0]["reason"])
+        with self.assertRaisesRegex(RuntimeError, "Remote"):
+            self.link.write([1])
+        self.link.call.assert_not_called()
 
 
 class BluetoothBridgeTests(unittest.TestCase):

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { StudioClient } from "./client.js";
 import { core, keymap } from "./messages.js";
@@ -6,8 +7,18 @@ import { frame, SOF, Unframer } from "./framing.js";
 import { BatteryMonitor, deviceKey, selectBluetoothDevice } from "./battery.js";
 import { readStudioKeymap, hasCompleteBindings } from "./keymap-read.js";
 import { connectionView, describeStudioFailure } from "./connection-status.js";
+import { brand, keyboardPreview, logoSvg } from "./wordmark.js";
+
+test("the README logo uses the four Kmap preview keycaps", () => {
+  assert.equal(brand, "Kmap");
+  const icon = readFileSync(new URL("../../icon.svg", import.meta.url), "utf8");
+  assert.equal(icon, logoSvg());
+  assert.equal(keyboardPreview().split(icon).length, 2, "the preview contains the complete logo once");
+});
 
 test("connection guide distinguishes a dropped link, a missing reply, and a failed keymap read", () => {
+  assert.equal(describeStudioFailure(new Error("Studio notifications stopped."), "Bluetooth", "open").title,
+    "Studio connection closed");
   assert.equal(describeStudioFailure(new Error("org.bluez.Error.Failed: Not connected"), "Bluetooth", "handshake").title,
     "Bluetooth link dropped");
   const timeout = new Error("request 148 to core timed out; reconnect and check the keymap");
@@ -18,6 +29,18 @@ test("connection guide distinguishes a dropped link, a missing reply, and a fail
   const read = describeStudioFailure(timeout, "Bluetooth", "keymap");
   assert.equal(read.step, "keymap");
   assert.match(read.help, /Studio replied/);
+});
+
+test("a Bluetooth drop during unlock preserves the Linux reason", async () => {
+  const client = new StudioClient();
+  client.bluetooth = { disconnect: async () => {} };
+  client.writer = { write: async () => {} };
+  const pending = client.request("core", core.getLockState());
+  await new Promise(resolve => setImmediate(resolve));
+  const cause = new Error("The keyboard's Bluetooth connection closed. org.bluez.Reason.Timeout");
+  await client.disconnect(cause);
+  await assert.rejects(pending, error => error === cause);
+  assert.equal(describeStudioFailure(cause, "Bluetooth", "handshake").title, "Bluetooth link dropped");
 });
 
 test("failed Bluetooth writes reject promptly and clear the pending response", async () => {

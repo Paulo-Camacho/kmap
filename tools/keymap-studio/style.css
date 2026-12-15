@@ -356,10 +356,12 @@ button.layer-more { position: absolute; right: 4px; bottom: 4px; min-height: 26p
   fill: var(--surface-2);
   stroke: color-mix(in srgb, var(--line-strong) 50%, var(--line));
   stroke-width: 3;
+  pointer-events: none;
 }
+#connection-preview svg { stroke: inherit; }
 #connection-preview .base { fill: var(--line); }
 #connection-preview .mark { fill: var(--accent-wash); stroke: var(--accent-line); }
-#connection-preview text { stroke: none; fill: var(--accent-ink); font: 600 49px var(--font); text-anchor: middle; }
+#connection-preview .legend { fill: var(--accent-ink); }
 #connection-preview .read { fill: var(--accent-wash); stroke: var(--accent-line); }
 .guide h2 { margin: 0; color: var(--text); font-size: 20px; line-height: 1.35; }
 .guide h2:focus { outline: none; }

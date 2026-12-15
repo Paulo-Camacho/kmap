@@ -38,7 +38,7 @@ export class StudioClient extends EventTarget {
       (error) => {
         if (this.bluetooth !== link) return;
         this.emit("error", error);
-        this.disconnect();
+        this.disconnect(error);
       },
     );
     this.unframer.reset();
@@ -81,7 +81,7 @@ export class StudioClient extends EventTarget {
     this.emit("connected");
   }
 
-  disconnect() {
+  disconnect(reason = new Error("disconnected")) {
     if (this.closing) return this.closing;
     const port = this.port;
     const bluetooth = this.bluetooth;
@@ -93,7 +93,7 @@ export class StudioClient extends EventTarget {
     const writer = this.writer;
     const reader = this.reader;
     this.writer = null;
-    for (const { reject } of this.pending.values()) reject(new Error("disconnected"));
+    for (const { reject } of this.pending.values()) reject(reason);
     this.pending.clear();
     this.queue = Promise.resolve();
     this.unframer.reset();

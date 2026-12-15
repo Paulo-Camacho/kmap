@@ -18,6 +18,8 @@ from gi.repository import Gio, GLib
 SERVICE_UUID = "00000000-0196-6107-c967-c5cfb1c2482a"
 RPC_UUID = "00000001-0196-6107-c967-c5cfb1c2482a"
 OUTPUT_LOCK = threading.Lock()
+LINK_CLOSED = "The keyboard's Bluetooth connection closed."
+NOTIFY_STOPPED = "Studio notifications stopped."
 
 
 def emit(report):
@@ -33,6 +35,10 @@ class Transport:
         self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
         self.characteristic = None
         self.device = None
+        self.notifying = False
+        self.lost = threading.Event()
+        self.reason = None
+        self.disconnect_signal = None
         self.subscription = self.bus.signal_subscribe(
             "org.bluez", "org.freedesktop.DBus.Properties", "PropertiesChanged",
             None, None, Gio.DBusSignalFlags.NONE, self.properties_changed, None,
@@ -43,15 +49,33 @@ class Transport:
                                     None, Gio.DBusCallFlags.NONE, 5000, None)
         return result.unpack()
 
+    def _report_loss(self):
+        if not self.lost.is_set():
+            self.lost.set()
+            emit({"event": "disconnected", "reason": self.reason})
+        return False
+
+    def disconnected(self, connection, sender, path, interface, signal, parameters, user_data):
+        reason, message = parameters.unpack()
+        self.reason = f"{LINK_CLOSED} {reason}: {message}"
+        self._report_loss()
+
     def properties_changed(self, connection, sender, path, interface, signal, parameters, user_data):
+        if self.lost.is_set():
+            return
         changed_interface, changed, invalidated = parameters.unpack()
-        if path == self.characteristic and changed_interface == "org.bluez.GattCharacteristic1":
-            if "Value" in changed:
-                emit({"event": "data", "data": list(changed["Value"])})
+        previous = self.reason
+        if self.notifying and path == self.characteristic and changed_interface == "org.bluez.GattCharacteristic1":
             if changed.get("Notifying") is False:
-                emit({"event": "disconnected", "reason": "Bluetooth editor notifications stopped."})
+                self.reason = self.reason or NOTIFY_STOPPED
+            elif "Value" in changed and not self.reason:
+                emit({"event": "data", "data": list(changed["Value"])})
         if path == self.device and changed_interface == "org.bluez.Device1" and changed.get("Connected") is False:
-            emit({"event": "disconnected", "reason": "The keyboard's Bluetooth connection closed."})
+            self.reason = LINK_CLOSED
+        # BlueZ may send the property changes before Device1.Disconnected,
+        # which carries the actual reason. Older versions only send properties.
+        if self.reason and not previous:
+            GLib.timeout_add(100, self._report_loss)
 
     def _find_rpc(self, objects, device_path):
         services = {path for path, item in objects.items()
@@ -61,8 +85,19 @@ class Transport:
                      if item.get("org.bluez.GattCharacteristic1", {}).get("Service") in services
                      and str(item["org.bluez.GattCharacteristic1"].get("UUID", "")).lower() == RPC_UUID), None)
 
+    def _objects(self):
+        return self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")[0]
+
+    def _check_device(self, objects):
+        device = objects.get(self.device, {}).get("org.bluez.Device1", {})
+        if not device.get("Connected") and self.reason in (None, NOTIFY_STOPPED):
+            self.reason = LINK_CLOSED
+        if self.reason:
+            raise RuntimeError(self.reason)
+        return device.get("ServicesResolved")
+
     def connect(self):
-        objects = self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")[0]
+        objects = self._objects()
         wanted = self.target.casefold()
         for path, item in objects.items():
             device = item.get("org.bluez.Device1", {})
@@ -86,12 +121,35 @@ class Transport:
         if self.device is None:
             label = self.target or "a ZMK Studio keyboard"
             raise RuntimeError(f"Connect {label} in this laptop's Bluetooth settings first.")
+        self.disconnect_signal = self.bus.signal_subscribe(
+            "org.bluez", "org.bluez.Device1", "Disconnected", self.device,
+            None, Gio.DBusSignalFlags.NONE, self.disconnected, None,
+        )
+        # Discovery in the page may predate a reconnect. Keep the original
+        # device path even if a second board with the same name becomes ready.
+        for delay in (0.15, 0.3, 0.6, 1.0):
+            if self._check_device(objects):
+                break
+            self.lost.wait(delay)
+            objects = self._objects()
+        if not self._check_device(objects):
+            raise RuntimeError(f"Bluetooth services for {self.name} are still starting. Try again shortly.")
         self.characteristic = self._find_rpc(objects, self.device)
         if self.characteristic is None:
             raise RuntimeError(
                 f"Bluetooth Studio is unavailable on {self.name}. Wake the keyboard, or flash firmware with CONFIG_ZMK_STUDIO_TRANSPORT_BLE=y."
             )
         self.call(self.characteristic, "org.bluez.GattCharacteristic1", "StartNotify")
+        self.notifying = True
+        # Enabling indications can trigger a ZMK connection latency update.
+        # Give it a few connection intervals before sending the first RPC.
+        self.lost.wait(0.3)
+        objects = self._objects()
+        channel = objects.get(self.characteristic, {}).get("org.bluez.GattCharacteristic1", {})
+        resolved = self._check_device(objects)
+        self.notifying = bool(channel.get("Notifying"))
+        if not resolved or not self.notifying:
+            raise RuntimeError(NOTIFY_STOPPED)
 
     def write(self, data):
         if not isinstance(data, list) or not 0 < len(data) <= 4096 or any(type(v) is not int or not 0 <= v <= 255 for v in data):
@@ -99,17 +157,22 @@ class Transport:
         # Twenty bytes works at the minimum ATT MTU and stays below the firmware's
         # 30-byte RX ring buffer. Acknowledged writes provide backpressure.
         for offset in range(0, len(data), 20):
+            if self.reason:
+                raise RuntimeError(self.reason)
             self.call(self.characteristic, "org.bluez.GattCharacteristic1", "WriteValue",
                       GLib.Variant("(aya{sv})", (bytes(data[offset:offset + 20]),
                                                {"type": GLib.Variant("s", "request")})))
 
     def close(self):
-        if self.characteristic:
+        self.bus.signal_unsubscribe(self.subscription)
+        if self.disconnect_signal is not None:
+            self.bus.signal_unsubscribe(self.disconnect_signal)
+        if self.notifying and not self.reason:
+            self.notifying = False
             try:
                 self.call(self.characteristic, "org.bluez.GattCharacteristic1", "StopNotify")
             except GLib.Error:
                 pass
-        self.bus.signal_unsubscribe(self.subscription)
 
 
 def main():
@@ -125,7 +188,7 @@ def main():
                 try:
                     transport.write(command.get("data"))
                     emit({"id": command["id"], "ok": True})
-                except (GLib.Error, ValueError) as exc:
+                except (GLib.Error, ValueError, RuntimeError) as exc:
                     emit({"id": command["id"], "error": str(exc)})
         except (GLib.Error, ValueError, RuntimeError) as exc:
             emit({"error": str(exc)})

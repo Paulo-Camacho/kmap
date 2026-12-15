@@ -70,8 +70,10 @@ already enables it. bluetooth battery levels appear separately from the editing
 connection.
 if another tab has the editor, choose **use this tab** to move the session here.
 to unlock photon (stock cannonkeys keymap), hold **fn** and **right alt**, then tap **enter**. do it while kmap shows the editor as locked; it loads the keymap as soon as photon unlocks. do not tap left ctrl instead of enter: fn + right alt + left ctrl starts photon's bootloader.
-on the corne, use the top-left key on the fn layer if prompted. disconnecting the editor
-leaves the keyboard's typing connection intact.
+on the corne, use the top-left key on the fn layer if prompted. closing the
+editor releases its studio subscription. if typing also stops, open **menu →
+activity** to check the disconnect reason reported by bluez, then check the
+keyboard in linux bluetooth settings.
 
 for usb editing, use a data cable on the board's studio usb port. on a split
 board, use the central half. choose **usb** and pick the keyboard's serial port
@@ -329,6 +331,7 @@ top bar in kmap shows both (see [battery](#battery)).
 | `battery_linux.py` | linux bluez helper that detects the connected keyboard and reads both batteries |
 | `battery_mac.py` | macos corebluetooth helper that reads both halves' battery services |
 | `app.js` | ui: layers, the board, the tray, combos, and firmware |
+| `wordmark.js` | shared preview keycaps and readme logo. run `./scripts/render-icon.sh` from the project root with node and `rsvg-convert` to regenerate the svg and png |
 | `tray.js` | the tray's keyboard, and how tapping and holding map onto the firmware's actions |
 | `combos.js` | parses and rewrites the `combos` node of the .keymap devicetree |
 | `bindings.js` | combo binding suggestions and short descriptions for the live action picker |

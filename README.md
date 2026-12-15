@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icon.png" alt="kmap" width="640">
+  <img src="icon.svg" alt="Kmap" width="640">
 </p>
 
 <p align="center">

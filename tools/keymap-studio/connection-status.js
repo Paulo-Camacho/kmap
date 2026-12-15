@@ -2,7 +2,11 @@
 // Keep the exact error in Activity and give the guide a step and a next action.
 export function describeStudioFailure(error, transport, phase) {
   const bluetooth = transport === "Bluetooth";
-  const dropped = bluetooth && /not connected|bluetooth .*disconnected|bluetooth connection closed/i.test(error.message);
+  const dropped = bluetooth && /not connected|bluetooth (?:link )?disconnected|bluetooth connection closed/i.test(error.message);
+  if (bluetooth && /studio notifications stopped|bluetooth editor disconnected/i.test(error.message)) {
+    return { transport, step: phase === "keymap" ? "keymap" : "connect", title: "Studio connection closed",
+      help: "Your keyboard may still be connected to Linux. Open Bluetooth editing again." };
+  }
   const hint = bluetooth
     ? "Wake the keyboard and check its connection in Linux Bluetooth settings. If it’s plugged in, select Bluetooth output."
     : "Check the data cable and choose the Studio serial port. Use the central half on a split keyboard.";
