@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100" viewBox="0 0 400 100">
+  <g id="k">
+    <rect x="5" y="11" width="90" height="84" rx="14" fill="#d0d0d0" stroke="#aaa8ad" stroke-width="3"/>
+    <rect x="5" y="5" width="90" height="84" rx="14" fill="#e1eefc" stroke="#779ac3" stroke-width="3"/>
+    <text x="50" y="63" text-anchor="middle" font-family="Iosevka Nerd Font Mono" font-size="49" font-weight="600" fill="#1a5fb4" stroke="none">K</text>
+  </g>
+  <g id="m" transform="translate(100)">
+    <rect x="5" y="11" width="90" height="84" rx="14" fill="#d0d0d0" stroke="#aaa8ad" stroke-width="3"/>
+    <rect x="5" y="5" width="90" height="84" rx="14" fill="#e1eefc" stroke="#779ac3" stroke-width="3"/>
+    <text x="50" y="63" text-anchor="middle" font-family="Iosevka Nerd Font Mono" font-size="49" font-weight="600" fill="#1a5fb4" stroke="none">m</text>
+  </g>
+  <g id="a" transform="translate(200)">
+    <rect x="5" y="11" width="90" height="84" rx="14" fill="#d0d0d0" stroke="#aaa8ad" stroke-width="3"/>
+    <rect x="5" y="5" width="90" height="84" rx="14" fill="#e1eefc" stroke="#779ac3" stroke-width="3"/>
+    <text x="50" y="63" text-anchor="middle" font-family="Iosevka Nerd Font Mono" font-size="49" font-weight="600" fill="#1a5fb4" stroke="none">a</text>
+  </g>
+  <g id="p" transform="translate(300)">
+    <rect x="5" y="11" width="90" height="84" rx="14" fill="#d0d0d0" stroke="#aaa8ad" stroke-width="3"/>
+    <rect x="5" y="5" width="90" height="84" rx="14" fill="#e1eefc" stroke="#779ac3" stroke-width="3"/>
+    <text x="50" y="63" text-anchor="middle" font-family="Iosevka Nerd Font Mono" font-size="49" font-weight="600" fill="#1a5fb4" stroke="none">p</text>
+  </g>
+</svg>

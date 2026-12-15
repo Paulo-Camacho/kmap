@@ -1,4 +1,10 @@
-[![MPLv2 License](https://img.shields.io/badge/license-MPLv2-blue.svg?style=flat-square)](https://www.mozilla.org/MPL/2.0/)
+<p align="center">
+  <img src="icon.png" alt="kmap" width="640">
+</p>
+
+<p align="center">
+  <a href="https://www.mozilla.org/MPL/2.0/"><img src="https://img.shields.io/badge/license-MPLv2-blue.svg?style=flat-square" alt="MPLv2 License"></a>
+</p>
 
 ## goals
 Kmap is a simple, fast, local and elegant program to edit your enthusiast level keyboard. it allows for quick keyboard remapping via a web browser interface. it strives for the goals listed below
@@ -58,9 +64,7 @@ hardware compatibility depends on the firmware installed on each board.
 
 ## go further
 
-- [editor guide](tools/keymap-studio/%52%45%41%44%4d%45.md) · linux setup, permissions, and troubleshooting
 - [eyelash corne tools](tools/keymap-studio/%52%45%41%44%4d%45.md#eyelash-corne-project-mode) · run `./bin/run --corne-tools` for source combos and firmware. this firmware is specific to the eyelash corne.
-- [corne keymap](LAYOUT.md) · [firmware sources and attribution](VENDOR.md)
 
 ## run the tests
 
