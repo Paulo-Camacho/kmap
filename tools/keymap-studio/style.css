@@ -1,0 +1,1134 @@
+/* 734 and 734-light, adapted from the local theme734 palettes. */
+:root {
+  --bg: light-dark(#fcfcfc, #0d0d0d);
+  --surface: light-dark(#f2f2f2, #151515);
+  --surface-2: light-dark(#fcfcfc, #1c1c1c);
+  --sunken: light-dark(#e9e9e9, #202020);
+  --hover: light-dark(#e1e7ed, #2c2c2c);
+  --line: light-dark(#d0d0d0, #383838);
+  --line-soft: light-dark(#dcdcdc, #2c2c2c);
+  --line-strong: light-dark(#83818a, #656565);
+  --text: light-dark(#241f31, #d4d4d4);
+  --text-2: light-dark(#383342, #bbc0c5);
+  --muted: light-dark(#605f64, #aaa793);
+  --faint: light-dark(#625f67, #a09b80);
+  --accent: light-dark(#1a66c9, #bf9540);
+  --accent-hover: light-dark(#1a5fb4, #d4ab58);
+  --accent-wash: light-dark(#e1eefc, #3a2f1a);
+  --accent-line: light-dark(#779ac3, #93763d);
+  --accent-ink: light-dark(#1a5fb4, #dab564);
+  --accent-glow: color-mix(in srgb, var(--accent) 18%, transparent);
+  --on-accent: light-dark(#fcfcfc, #0d0d0d);
+  --danger: light-dark(#a91b2a, #e88991);
+  --danger-wash: light-dark(#fae6e8, #2a1618);
+  --danger-line: light-dark(#bd6471, #98565d);
+  --on-danger: light-dark(#fcfcfc, #0d0d0d);
+  --warn: light-dark(#963900, #d9ac5b);
+  --warn-wash: light-dark(#fff0de, #302719);
+  --warn-line: light-dark(#b58857, #967940);
+  --ok: light-dark(#176a43, #a3b792);
+  --ok-wash: light-dark(#e2f3ea, #16261b);
+  --ok-line: light-dark(#6c9b80, #596f55);
+  --info: light-dark(#1a5fb4, #73b4d3);
+  --info-wash: light-dark(#e6f0fc, #142029);
+  --selection: light-dark(#cfe1f7, #564709);
+  /* 734 syntax roles: each kind of key gets one hue, plain keys stay neutral. */
+  --syn-keyword: light-dark(#9141ac, #c586c0);
+  --syn-type: light-dark(#8f6238, #59a2c5);
+  --syn-string: light-dark(#1a7d4e, #ce9178);
+  --syn-value: light-dark(#b03e00, #b5cea8);
+  /* 734 heading colors (h1..h6), one per layer so a layer key matches its tab. */
+  --layer-0: light-dark(#1a5fb4, #939bd6);
+  --layer-1: light-dark(#813d9c, #ba7390);
+  --layer-2: light-dark(#1b8553, #b78b60);
+  --layer-3: light-dark(#b84100, #a79645);
+  --layer-4: light-dark(#8f6238, #859676);
+  --layer-5: light-dark(#5e5c64, #799097);
+  --radius: 8px;
+  --radius-lg: 14px;
+  --shadow-pop: 0 12px 32px light-dark(#241f3124, #0009);
+  --shadow-card: 0 2px 5px light-dark(#241f310a, #0003);
+  --font: "Iosevka Nerd Font Mono", "Iosevka NFM", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --topbar-h: 56px;
+  --control-h: 36px;
+  --panel-inset: 16px;
+  --edge: 24px; /* where the board, its name and the tray line up */
+  color-scheme: light dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (pointer: coarse) { :root { --control-h: 44px; } }
+
+* { box-sizing: border-box; }
+
+/* A class that sets `display` outbids the UA's `[hidden]` rule, which left
+   toggled elements painted while JS thought they were gone. */
+[hidden] { display: none !important; }
+
+html { background: var(--bg); scroll-padding: calc(var(--topbar-h) + 20px) 0 20px; text-transform: lowercase; }
+/* All page text is lowercase. Form controls do not inherit text-transform on
+   their own, so buttons and menus opt in. Two things keep their case: what
+   the user types (a layer named "Fn" stays "Fn"), and binding code, where
+   ZMK keycode names are case-sensitive (&kp ESCAPE). */
+:is(button, select, option, optgroup, summary) { text-transform: lowercase; }
+::placeholder { text-transform: lowercase; }
+:is(input, textarea, code, .combo-binding, .preview:not(.warn)) { text-transform: none; }
+::selection { background: var(--selection); }
+.skip-link { position: fixed; left: 20px; top: -100px; z-index: 100; padding: 12px 18px; border-radius: 8px; color: var(--on-accent); background: var(--accent); font-weight: 600; }
+.skip-link:focus { top: 12px; }
+
+/* Layers down the left; the top bar and the workspace beside them. */
+body {
+  margin: 0;
+  display: grid;
+  grid-template: "rail top" auto "rail main" minmax(0, 1fr) / auto minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  min-height: 560px;
+  font: 14px/1.5 var(--font);
+  color: var(--text-2);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+code, kbd { font: inherit; }
+kbd { padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--sunken); color: var(--text-2); font-size: 10px; }
+.spacer { flex: 1; }
+/* Nerd Font glyphs, always beside a text label. The empty alt text keeps them
+   out of the accessible name. */
+[data-icon]::before { content: attr(data-icon) / ""; margin-right: .4em; font-size: 1.5em; font-weight: 400; line-height: 0; vertical-align: -.12em; }
+:is(#more, .layer-more)[data-icon]::before { margin-right: 0; } /* icon only */
+.empty { color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* Every panel title, whichever box it heads. */
+h3, .keyboard-switch { margin: 0; color: var(--text); font-size: 17px; line-height: 22px; font-weight: 650; }
+.small-help { font-size: 12px; color: var(--muted); margin: 4px 0 0; line-height: 1.55; }
+button.text-link { padding: 2px 0; min-height: 24px; border: 0; border-radius: 3px; background: transparent; color: var(--accent-ink); font-size: 12px; font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+button.text-link:hover:not(:disabled) { color: var(--text); background: transparent; text-decoration-color: currentColor; }
+
+/* --- controls -------------------------------------------------------------- */
+
+/* The default pill: every button, field and status label shares this shape.
+   White means it can be used; gray (disabled, or a label) means it cannot. */
+button, select, input, .pill {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 5px 10px;
+  min-height: var(--control-h);
+  transition: background .12s, border-color .12s, color .12s, opacity .12s, box-shadow .12s;
+}
+
+/* Dropdowns draw their own chevron: the native one hugs the edge and insets the
+   text. The grey stays above 3:1 on both themes' pills. */
+select:not([size]) {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23808080' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select:disabled { cursor: not-allowed; }
+
+button { cursor: pointer; font-weight: 500; white-space: nowrap; }
+button:hover:not(:disabled) { background: var(--hover); border-color: var(--muted); }
+button:active:not(:disabled) { transform: translateY(.5px); }
+button:disabled { opacity: 1; color: var(--muted); background: var(--sunken); border-color: var(--line); cursor: not-allowed; }
+button.primary:disabled { color: var(--muted); background: var(--sunken); border-color: var(--line); box-shadow: none; }
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px #ffffff1a inset, 0 6px 20px -8px var(--accent-glow);
+}
+button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+button.ghost { border-color: transparent; background: transparent; color: var(--text-2); }
+button.ghost:hover:not(:disabled) { background: var(--hover); border-color: transparent; color: var(--text); }
+button.ghost.on { background: var(--accent-wash); color: var(--accent-ink); }
+
+button.danger { color: var(--danger); }
+button.danger:hover:not(:disabled) { background: var(--danger-wash); border-color: var(--danger-line); }
+
+:is(a, button, select, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+input:focus, select:focus { border-color: var(--accent); }
+summary { min-height: 28px; align-content: center; }
+input::placeholder { color: var(--faint); }
+
+.pill { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; white-space: nowrap; }
+span.pill { color: var(--muted); background: var(--sunken); border-color: var(--line); }
+span.pill.warn { color: var(--warn); background: var(--warn-wash); border-color: var(--warn-line); }
+
+.note { font-size: 12px; color: var(--muted); }
+.note code, .step-detail code {
+  background: var(--sunken);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+/* --- top bar --------------------------------------------------------------- */
+
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+  min-height: 56px; /* not --topbar-h: app.js measures that from this bar, so it could never shrink */
+  padding: 8px 16px 8px var(--edge);
+}
+
+/* Keep the board and its readouts together. Scroll only this row if an
+   unusually long device name doesn't physically fit the available width. */
+.keyboard-identity { display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; padding: 4px; margin: -4px; }
+.keyboard-identity > * { flex: none; }
+.keyboard-switch { white-space: nowrap; }
+#keyboard-switcher:not([hidden]) { display: inline-flex; align-items: center; gap: 10px; padding-inline: 5px; font: inherit; color: inherit; }
+#dirty-group { flex-wrap: wrap; }
+#keyboard-switcher::after { content: ""; flex: none; width: 6px; height: 6px; margin-bottom: 3px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#keyboard-menu { max-width: min(340px, calc(100vw - 24px)); max-height: min(420px, 65vh); overflow: auto; }
+#bluetooth-keyboards { display: grid; }
+#keyboard-menu button { white-space: normal; overflow-wrap: anywhere; }
+
+.connection-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.connection-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.connection-badge[data-state="on"] { color: var(--ok); }
+.connection-badge[data-state="busy"]::before { animation: pulse 1s infinite; }
+.connection-badge[data-state="error"] { color: var(--warn); }
+
+button.battery { min-height: 28px; padding: 3px 4px; color: var(--muted); font-weight: 400; }
+button.battery[data-level="low"] { color: var(--warn); }
+button.battery[data-level="critical"] { color: var(--danger); }
+.battery:not([data-state="on"]) { opacity: .7; }
+
+.unsaved { color: var(--warn); font-size: 13px; font-weight: 500; white-space: nowrap; }
+
+/* Something in the menu wants attention. */
+#more { position: relative; }
+body:has(#firmware-badge:not([hidden])) #more::after { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+
+/* Two equal halves; the thumb is exactly one
+   half wide, so it and both labels stay centered wherever it rests. */
+button.theme-toggle {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 3px;
+  border-color: var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+}
+button.theme-toggle:hover:not(:disabled) { background: var(--surface); border-color: var(--line-strong); }
+.theme-toggle::before {
+  content: "";
+  box-sizing: border-box;
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border: 1px solid var(--accent-line);
+  border-radius: 7px;
+  background: var(--accent-wash);
+  transition: transform .18s ease;
+}
+.theme-toggle[aria-checked="true"]::before { transform: translateX(100%); }
+.theme-toggle > span {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  place-items: center;
+  padding: 0 13px;
+  border-radius: 7px;
+  transition: color .18s ease;
+}
+.theme-toggle:hover > span { color: var(--text); }
+.theme-toggle[aria-checked="false"] .theme-light,
+.theme-toggle[aria-checked="true"] .theme-dark { color: var(--accent-ink); }
+@media (forced-colors: active) {
+  .theme-toggle[aria-checked="false"] .theme-light,
+  .theme-toggle[aria-checked="true"] .theme-dark { outline: 1px solid Highlight; }
+}
+
+.save-status { display: inline-flex; align-items: center; color: var(--muted); font-size: 12px; }
+.save-status::before { content: "✓"; color: var(--ok); margin-right: 7px; }
+.group { display: flex; align-items: center; gap: 8px; }
+
+
+/* --- menus ------------------------------------------------------------------ */
+
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 196px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: inherit;
+  box-shadow: var(--shadow-pop);
+}
+.menu:popover-open { display: flex; flex-direction: column; gap: 1px; }
+.menu button:not(.theme-toggle) { border: none; border-radius: 6px; background: none; min-height: 34px; text-align: left; }
+.menu button:not(.theme-toggle):hover:not(:disabled) { background: var(--hover); }
+.menu button.danger:hover:not(:disabled) { background: var(--danger-wash); }
+.menu [aria-current] { color: var(--accent-ink); }
+.menu :is(select, .theme-toggle) { margin: 4px; }
+.menu-note { width: 210px; margin: 4px 0 0; padding: 6px 8px 4px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 11px; line-height: 1.45; }
+
+/* --- shell ------------------------------------------------------------------ */
+
+main {
+  grid-area: main;
+  display: grid;
+  grid-template: "stage" minmax(0, 1fr) "tray" auto / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+main:focus { outline: none; }
+
+/* Combos and firmware bring a second column. */
+body:not([data-workspace="keymap"]) main {
+  grid-template: "stage side" minmax(0, 1fr) "tray side" auto / minmax(0, 1fr) 380px;
+  column-gap: 14px;
+  padding: 0 16px 16px 0;
+}
+#panel-combos { grid-area: side; }
+/* Its two panels take the places of the board and that second column. */
+.firmware-workspace { display: contents; }
+.firmware-workspace > :first-child { grid-area: stage; margin-left: var(--edge); }
+.firmware-workspace > :last-child { grid-area: side; }
+
+/* One quiet line where the tray will open. */
+.hint-bar { grid-area: tray; margin: 0; padding: 12px var(--edge); border-top: 1px solid var(--line-soft); background: var(--surface); color: var(--muted); font-size: 13px; }
+
+/* --- layers ----------------------------------------------------------------- */
+
+.rail { grid-area: rail; display: flex; flex-direction: column; gap: 4px; width: 150px; padding: 12px 10px; border-right: 1px solid var(--line-soft); background: var(--surface); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.layer-list { display: flex; flex-direction: column; gap: 4px; }
+.layer { position: relative; }
+button.layer-tab { display: grid; gap: 8px; width: 100%; padding: 10px 10px 8px; border-color: transparent; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; text-align: left; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+button.layer-tab:hover:not(.active) { background: var(--hover); border-color: transparent; color: var(--text); }
+button.layer-tab.active { padding-right: 30px; border-color: color-mix(in srgb, var(--hue) 60%, transparent); background: color-mix(in srgb, var(--hue) 13%, transparent); color: var(--text); font-weight: 600; }
+.layer-tab.active .layer-picture { width: calc(100% + 20px); } /* the padding is for the menu, below it */
+.layer-picture { display: block; width: 100%; max-height: 60px; fill: color-mix(in srgb, var(--hue) 70%, var(--bg)); }
+.layer-tab:not(.active) .layer-picture { opacity: .72; }
+.layer-picture .unset { fill: none; stroke: var(--line); stroke-width: 6px; }
+button.layer-more { position: absolute; right: 4px; bottom: 4px; min-height: 26px; padding: 0 7px; border: 0; background: none; color: var(--text-2); }
+#add-layer { justify-self: start; color: var(--muted); font-size: 12px; text-align: left; }
+
+/* --- connecting ------------------------------------------------------------- */
+
+.guide-actions svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.stage:has(> .guide:not([hidden])) { padding-block: 20px; overflow: auto; }
+.guide {
+  width: min(36rem, 100%);
+  margin: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+  flex: none;
+}
+#connection-preview {
+  display: block;
+  width: min(100%, 430px);
+  height: clamp(100px, 21vh, 158px);
+  margin: 0 auto clamp(22px, 4vh, 36px);
+  fill: var(--surface-2);
+  stroke: color-mix(in srgb, var(--line-strong) 50%, var(--line));
+  stroke-width: 3;
+}
+#connection-preview .base { fill: var(--line); }
+#connection-preview .mark { fill: var(--accent-wash); stroke: var(--accent-line); }
+#connection-preview text { stroke: none; fill: var(--accent-ink); font: 600 49px var(--font); text-anchor: middle; }
+#connection-preview .read { fill: var(--accent-wash); stroke: var(--accent-line); }
+.guide h2 { margin: 0; color: var(--text); font-size: 20px; line-height: 1.35; }
+.guide h2:focus { outline: none; }
+#connection-detail { margin: 7px auto 0; color: var(--muted); text-wrap: balance; }
+.guide-actions, #connection-options, #connection-options button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.guide-actions { margin-top: 22px; min-height: max(40px, var(--control-h)); }
+#connection-options button { gap: 7px; padding: 8px 16px; min-height: max(40px, var(--control-h)); }
+.guide-actions svg { width: 18px; height: 18px; stroke-width: 2; }
+#connection-progress {
+  appearance: none;
+  width: min(240px, 85%);
+  height: 6px;
+  border-radius: 6px;
+  background: var(--sunken);
+  border: none;
+  overflow: hidden;
+  accent-color: var(--accent);
+}
+#connection-progress::-webkit-progress-bar { background: var(--sunken); }
+#connection-progress::-webkit-progress-value { background: var(--accent); border-radius: 6px; transition: width .14s; }
+#connection-progress::-moz-progress-bar { background: var(--accent); border-radius: 6px; }
+#connection-hint { overflow-wrap: anywhere; }
+
+/* --- stage ------------------------------------------------------------------ */
+
+.stage { grid-area: stage; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--edge) 14px; }
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 2px 8px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--warn-line);
+  background: var(--warn-wash);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.notice strong { color: var(--warn); font-weight: 600; }
+
+/* --- board ----------------------------------------------------------------- */
+
+/* The case is laid out at full size and scaled by transform, which does not
+   shrink its layout box; the canvas carries the scaled size instead. Auto
+   margins centre it without hiding overflow behind a negative offset. */
+.board-fit { position: relative; display: flex; flex: 1 1 0; min-height: 0; margin: 0 auto; width: 100%; overflow: auto; border-radius: 8px; scrollbar-color: var(--line-strong) transparent; }
+.board-canvas { position: relative; flex-shrink: 0; margin: auto; }
+
+.case {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  display: inline-block;
+  transform-origin: top left;
+  padding: 8px 2px;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.keyboard { position: relative; }
+
+.key {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 3px;
+  box-shadow: inset 0 1px 0 #ffffff0f, 0 2px 4px -2px light-dark(#241f3133, #0009);
+  cursor: pointer;
+  overflow: hidden;
+  line-height: 1.05;
+  user-select: none;
+  transition: border-color .1s, background .1s, box-shadow .1s;
+}
+.key:disabled { opacity: 1; cursor: default; border-color: var(--line-strong); color: var(--text); }
+.key:hover { border-color: var(--accent); }
+
+/* Offline the board is a picture of the layout, not something to click. */
+.keyboard.inert .key { cursor: default; }
+.keyboard.inert .key:hover { border-color: var(--line-strong); }
+
+.key.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash), 0 8px 24px -6px var(--accent-glow);
+}
+button.key:hover:not(:disabled) { border-color: var(--accent); background: var(--hover); }
+button.key.selected, button.key.selected:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
+
+/* Unset keys stay visible as structure without competing for attention. */
+.key.dim { background: transparent; border-style: dashed; border-color: var(--line-strong); border-bottom-width: 1px; box-shadow: none; }
+
+/* Key kinds, colored like 734 colors syntax: a glance at the board tells a
+   modifier from a layer key from a media or Bluetooth key. A layer key takes
+   its layer's heading hue and a tinted cap, so it matches its tab above. */
+[data-hue="0"] { --hue: var(--layer-0); }
+[data-hue="1"] { --hue: var(--layer-1); }
+[data-hue="2"] { --hue: var(--layer-2); }
+[data-hue="3"] { --hue: var(--layer-3); }
+[data-hue="4"] { --hue: var(--layer-4); }
+[data-hue="5"] { --hue: var(--layer-5); }
+[data-kind="mod"] { --ink: var(--syn-type); }
+[data-kind="media"] { --ink: var(--syn-string); }
+[data-kind="system"] { --ink: var(--syn-keyword); }
+[data-kind="behavior"] { --ink: var(--syn-value); }
+[data-kind="layer"] { --ink: var(--hue, var(--syn-keyword)); }
+.key[data-kind] { border-bottom-color: color-mix(in srgb, var(--ink) 80%, var(--line-strong)); }
+.key[data-kind="layer"] {
+  background: color-mix(in srgb, var(--ink) 14%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--ink) 55%, var(--line-strong));
+  border-bottom-color: var(--ink);
+}
+
+/* Legends wrap at word breaks and are sized to fit by fitLegend() in app.js;
+   these sizes are where that fitting starts. */
+.key .main {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  text-wrap: balance;
+  line-height: 1.08;
+}
+.key .main { font-size: 18px; font-weight: 600; color: var(--ink, var(--text)); }
+.key .main.medium { font-size: 13px; }
+.key .main.wide, .pick.wide { font-family: system-ui, sans-serif; font-weight: 400; } /* glyphs Iosevka draws off-centre */
+/* Word-shaped labels (NUMBER, SYMBOL) start smaller than a single glyph. */
+.key .main.long { font-size: 12px; }
+/* Last resort for a word that will not fit even at the smallest size. */
+.key .main.clipped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.key.dim .main { color: var(--faint); font-weight: 500; }
+.key.selected .main { color: var(--on-accent); }
+
+/* Shifted twin, printed small in the corner like a real keycap. */
+.key .top {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.key.selected .top { color: var(--on-accent); }
+
+/* Behavior tag for anything that is not a plain key press. */
+.key .sub {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+.key[data-kind] .sub { color: var(--ink); }
+.key.selected .sub { color: var(--on-accent); }
+
+.key .sub { max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Not saved yet. */
+.key.changed::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.key.selected.changed::before { background: var(--on-accent); }
+
+/* A key from the tray is about to land here. */
+.key.drop { border-color: var(--accent); background: var(--accent-wash); }
+
+/* combo markers */
+.key.combo-member {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: 0 0 0 2px var(--accent-line);
+}
+.key.combo-member .main { color: var(--accent-ink); }
+
+/* A key that takes part in some combo on this layer, none of them in focus. */
+.key.combo-touched::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: .8;
+}
+
+.combo-order {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  min-width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
+
+.key.pressed {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-wash);
+  transform: translateY(1px);
+}
+.key.pressed .main, .key.pressed .top, .key.pressed .sub { color: var(--on-accent); }
+
+/* --- typing test ----------------------------------------------------------- */
+
+.typing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-wash);
+  border-radius: var(--radius);
+}
+.typing-readout { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 24px; max-height: 64px; overflow: auto; font-size: 12px; }
+.typing-readout .empty { color: var(--accent-ink); }
+
+.typed {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--accent-line);
+  font-size: 11px;
+  color: var(--accent-ink);
+}
+.typed strong { font-size: 13px; font-weight: 700; }
+/* A key the current layer has no binding for: a different layer, or a combo. */
+.typed.unmatched { background: var(--warn-wash); border-color: var(--warn-line); color: var(--warn); }
+
+/* --- the tray --------------------------------------------------------------- */
+
+/* --u is one key: as big as the window allows without crowding the board. */
+.tray {
+  --u: clamp(24px, min(3vw, 4.2vh), 44px);
+  grid-area: tray;
+  position: relative;
+  z-index: 5; /* what Find turns up lies over the board */
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px var(--edge) 18px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--surface);
+  animation: tray-in .16s ease-out;
+}
+@keyframes tray-in { from { opacity: 0; transform: translateY(16px); } }
+
+.tray-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-height: 40px; }
+.slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.slots button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 5px 14px; border-color: var(--line); background: var(--bg); color: var(--muted); font-weight: 400; }
+.slots b { max-width: 24ch; color: var(--text); font-weight: 650; overflow: hidden; text-overflow: ellipsis; }
+.slots button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); color: var(--accent-ink); }
+.slots [aria-pressed="true"] b { color: inherit; }
+.slots :disabled b { color: inherit; font-weight: 400; }
+.tray-mods { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
+.tray-mods span { margin-right: 4px; }
+
+.find { position: relative; width: 190px; margin-left: auto; }
+.find input { width: 100%; border-color: var(--line); background: var(--bg); }
+.find ul { position: absolute; right: 0; bottom: calc(100% + 8px); width: 320px; max-width: calc(100vw - 32px); margin: 0; padding: 5px; list-style: none; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); box-shadow: var(--shadow-pop); }
+.find li { display: flex; align-items: center; min-height: 32px; padding: 3px 9px; border-radius: 6px; color: var(--text-2); font-size: 13px; cursor: pointer; }
+.find li:hover { background: var(--hover); }
+.find li[aria-selected="true"] { background: var(--accent-wash); color: var(--accent-ink); }
+.find .empty { cursor: default; background: none; }
+#tray-close { margin-left: -10px; padding: 2px 9px; min-height: 32px; font-size: 18px; line-height: 1; color: var(--muted); }
+
+.tray-picks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 28px; }
+.tray-keys { position: relative; width: calc(16 * var(--u)); height: calc(6.25 * var(--u)); }
+/* Thin lines only, so your own keys stand out above. */
+.tray :is(.pick, .tray-mods button) { min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: none; color: var(--ink, var(--text)); font-size: 13px; font-weight: 600; }
+.tray .tray-keys .pick { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u) - 3px); height: calc(var(--u) - 3px); min-height: 0; padding: 0; border-radius: calc(var(--u) * .15); font-size: max(10px, calc(var(--u) * var(--size))); line-height: 1; overflow: hidden; }
+.tray :is(.pick, .tray-mods button):is(:hover:not(:disabled), :focus-visible, [aria-pressed="true"]) { border-color: var(--accent); background: var(--accent-wash); color: var(--accent-ink); }
+.tray .pick:disabled { color: var(--muted); opacity: .45; }
+/* What the key does now. */
+.tray .pick.now { box-shadow: inset 0 -2px var(--accent); }
+.tray-more { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 10px 6px; align-content: start; margin: 0; }
+.tray-more dt { color: var(--muted); font-size: 13px; line-height: 32px; }
+.tray-more dd { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+
+/* The full form, for actions with values to fill in. */
+.tray-form { display: grid; grid-template-columns: 260px minmax(0, 1fr) 180px; gap: 24px; max-height: calc(6.25 * var(--u)); min-height: 210px; margin: -4px; padding: 4px; overflow: auto; scrollbar-color: var(--line-strong) transparent; }
+.form-actions { display: grid; gap: 8px; align-content: start; }
+.field { margin-bottom: 8px; }
+.field label {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 3px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.field select, .field input { width: 100%; }
+
+.mods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.mods label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+  margin: 0;
+  user-select: none;
+}
+.mods label:hover { background: var(--hover); }
+.mods label:has(input:checked) {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.mods label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The chip itself shows the state; the box stays for keyboard and screen readers. */
+.mods input { position: absolute; opacity: 0; width: 0; height: 0; min-height: 0; }
+
+.quick-mods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+.quick-mods button { padding: 4px 0; min-height: 30px; font-size: 11px; }
+
+.field .filter { margin-bottom: 4px; }
+.field select[size] {
+  /* Sized against the viewport, never the parent: a percentage height here
+     overflows the select's own box and paints over what follows it. */
+  height: max(90px, calc(6.25 * var(--u) - 136px));
+  padding: 4px;
+  background: var(--bg);
+}
+.field select[size] option { padding: 3px 8px; border-radius: 5px; }
+.field select[size] optgroup { font-size: 11px; color: var(--muted); }
+.field select[size] option { font-size: 13px; color: var(--text); }
+.field select[size] option:checked { background: var(--accent-wash); color: var(--accent-ink); }
+
+.preview {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-wash);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  padding: 3px 8px;
+}
+.preview.warn {
+  color: var(--danger);
+  background: var(--danger-wash);
+  border-color: var(--danger-line);
+  font-weight: 500;
+}
+
+.field .mods-field { margin: 2px 0 0; }
+
+.modifier-shortcuts { margin-bottom: 2px; }
+.modifier-shortcuts summary, .mods-field summary { min-height: 22px; font-size: 11px; color: var(--muted); cursor: pointer; padding: 1px 0; }
+.modifier-shortcuts[open] summary, .mods-field[open] summary { margin-bottom: 6px; }
+.mods-field .small-help { font-size: 11px; margin: 0 0 9px; }
+.mods label { font-size: 10px; }
+.field .behavior-help { margin-top: 2px; font-size: 11px; }
+
+
+/* --- panels ---------------------------------------------------------------- */
+
+.count { font-size: 11px; color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums; }
+.badge { display: inline-grid; place-items: center; flex-shrink: 0; width: 17px; height: 17px; border: 1px solid var(--warn-line); border-radius: 5px; background: var(--warn-wash); color: var(--warn); font-size: 11px; font-weight: 700; line-height: 1; }
+.badge.ready, .badge.busy { background: var(--accent-wash); color: var(--accent-ink); border-color: var(--accent-line); }
+.badge.failed { background: var(--danger-wash); color: var(--danger); border-color: var(--danger-line); }
+
+@keyframes pulse { 50% { opacity: .35; } }
+
+.panel {
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 10px var(--panel-inset) var(--panel-inset);
+  scrollbar-color: var(--line-strong) transparent;
+}
+.panel-head { display: flex; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.panel-head h3 + .note { display: block; margin-top: 2px; }
+.panel-actions { display: flex; flex: 1 0 100%; gap: 8px; }
+.panel-actions .primary { flex: 1; }
+.context-note { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 14px; background: var(--sunken); border: 1px solid var(--line-soft); border-radius: 10px; margin: 12px 0; }
+.mini-label { font-size: 10px; font-weight: 650; color: var(--warn); }
+.context-note p { flex: 1 1 240px; margin: 0; font-size: 12px; color: var(--muted); }
+
+/* --- combos ---------------------------------------------------------------- */
+
+.combo-list { display: flex; flex-direction: column; margin: 0 -8px; }
+
+/* Name and timing beside the buttons, then what the combo does on its own line. */
+.combo-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "name name name edit del" "meta meta meta edit del" "keys arrow bind bind bind";
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.combo-row > .combo-name { grid-area: name; }
+.combo-row > .combo-meta { grid-area: meta; margin: -6px 0 0; }
+.combo-row > .combo-keys { grid-area: keys; }
+.combo-row > .arrow { grid-area: arrow; }
+.combo-row > .combo-binding { grid-area: bind; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combo-row > .combo-edit:not(.danger) { grid-area: edit; }
+.combo-row > .combo-edit.danger { grid-area: del; }
+.combo-row + .combo-row { border-top: 1px solid var(--line-soft); }
+.combo-row:hover { background: var(--hover); }
+.combo-row.active { background: var(--accent-wash); }
+/* Combos scoped to other layers stay listed, but recede. */
+.combo-row.other-layer { border-left: 2px dashed var(--line-strong); }
+
+.combo-name { font-weight: 600; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.combo-keys { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.combo-keys .plus { color: var(--faint); font-size: 11px; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+.chip.removable { cursor: pointer; }
+.chip.removable:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-wash); }
+
+.combo-row .arrow { color: var(--faint); }
+
+.combo-binding {
+  font-size: 12px;
+  color: var(--accent-ink);
+  background: var(--accent-wash);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+.combo-row.active .combo-binding { background: var(--surface); }
+
+.combo-meta { margin-left: auto; font-size: 11px; color: var(--muted); }
+
+
+#combo-editor { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+.combo-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+
+.combo-field { display: block; margin-bottom: 12px; }
+.combo-field > span {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.combo-field input:not([type="checkbox"]) { width: 100%; }
+.combo-field.wide { margin-top: 2px; }
+.combo-field.invalid input { border-color: var(--danger); }
+
+.combo-keys.editing { min-height: 26px; margin-top: 6px; }
+
+.combo-layers { display: flex; flex-wrap: wrap; gap: 6px; }
+.combo-layers label { cursor: pointer; user-select: none; }
+.combo-layers label:has(input:checked) {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.combo-layers label:has(input:disabled) { opacity: .45; cursor: default; }
+.combo-layers label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.combo-layers input { position: absolute; opacity: 0; width: 0; height: 0; min-height: 0; }
+
+.form-error {
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--danger-line);
+  background: var(--danger-wash);
+  color: var(--danger);
+  border-radius: var(--radius);
+  font-size: 12px;
+}
+
+.combo-actions { display: flex; gap: 8px; align-items: center; }
+
+/* --- firmware pipeline ----------------------------------------------------- */
+
+/* Both lists number on as one sequence: build is 1-2, install 3-5. */
+main { counter-reset: step; }
+.steps, .reset-steps { list-style: none; margin: 0; padding: 0; }
+.steps > li { counter-increment: step; }
+
+/* A marker column and a body. A step's only outer space is below it, so the
+   rail always runs from one marker to the next however tall the body gets. */
+.steps li {
+  --dot: 22px;
+  --dot-y: 0px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--dot) minmax(0, 1fr);
+  column-gap: 12px;
+  padding-bottom: 18px;
+}
+.steps li:last-child { padding-bottom: 0; }
+.steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--dot-y) + var(--dot) + 4px);
+  bottom: calc(4px - var(--dot-y));
+  left: calc(var(--dot) / 2 - .5px);
+  width: 1px;
+  background: var(--line);
+}
+.steps .dot {
+  display: grid;
+  place-items: center;
+  width: var(--dot);
+  height: var(--dot);
+  margin-top: var(--dot-y);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+}
+.steps > li > .dot::before { content: counter(step); }
+.steps strong { display: block; line-height: 22px; color: var(--muted); font-weight: 600; }
+
+/* The optional reset: a plain link until opened, then its own inset box. */
+.advanced-options { margin-top: 4px; }
+.advanced-options > summary { width: fit-content; font-size: 12px; color: var(--muted); cursor: pointer; }
+.advanced-options > summary:hover { color: var(--text); }
+.advanced-options[open] { margin-top: 10px; padding: 6px 12px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--sunken); }
+.reset-steps { margin-top: 12px; }
+.reset-steps > li { --dot: 10px; --dot-y: 6px; column-gap: 10px; padding-bottom: 14px; }
+.reset-steps strong { font-size: 13px; }
+.opt {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 7px;
+}
+
+/* States. Marker shape changes with the colour: number, tick or "!". Keeping
+   settings has no step of its own to report, so it reads what is inside it
+   (:where, so the id does not outrank the done and failed rules). */
+.steps li:is(.active, .settings-choice:has(:where(#do-skip-reset:enabled))) > .dot { border-color: var(--accent); background: var(--accent-wash); color: var(--accent-ink); }
+.steps li:is(.done, .settings-choice:has([data-step="reset-right"].done)) > .dot { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.steps li:is(.failed, .settings-choice:has(.failed)) > .dot { border-color: var(--danger); background: var(--danger); color: var(--on-danger); }
+.steps > li:is(.done, .settings-choice:has([data-step="reset-right"].done)) > .dot::before { content: "\2713"; font-size: 14px; }
+.steps > li:is(.failed, .settings-choice:has(.failed)) > .dot::before { content: "!"; }
+.steps li:is(.done, .settings-choice:has([data-step="reset-right"].done))::after { background: var(--accent); }
+.steps li:is(.active, .done, .settings-choice:has(:where(#do-skip-reset:enabled), [data-step="reset-right"].done)) > .step-body > strong { color: var(--text); }
+.steps li.failed > .step-body > :is(strong, .step-detail) { color: var(--danger); }
+/* Finished steps fold down to their one-line result. */
+.steps li.done:not([data-step="commit"]) .step-actions { display: none; }
+
+.step-detail { font-size: 12px; color: var(--muted); margin-top: 1px; overflow-wrap: anywhere; }
+
+.step-actions { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+.step-actions input { flex: 1 1 200px; max-width: 340px; }
+/* A row with nothing pressable yet stays folded, so the list reads as a
+   checklist until a step actually needs the user. */
+.step-actions:not(:has(button:enabled)) { display: none; }
+
+.step-link {
+  display: inline-block;
+  margin-top: 3px;
+  margin-right: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-ink);
+}
+.step-link:hover { color: var(--accent); }
+
+/* --- activity log ----------------------------------------------------------- */
+
+.log { position: fixed; right: 16px; bottom: 16px; z-index: 30; width: min(560px, calc(100vw - 32px)); max-height: 260px; overflow: auto; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); box-shadow: var(--shadow-pop); font-size: 11px; color: var(--muted); white-space: pre-wrap; }
+.log .error { color: var(--danger); }
+.log .ok { color: var(--accent-ink); }
+
+/* --- toasts ---------------------------------------------------------------- */
+
+/* The standard notice. Kind sets --ink (icon, progress); title is
+   the outcome, message the detail. See notify() in app.js. */
+.toasts {
+  position: fixed;
+  top: calc(var(--topbar-h) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast {
+  --ink: var(--accent);
+  position: relative;
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 8px 6px 8px 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  color: var(--text);
+  cursor: default;
+  animation: toast-in .12s ease-out;
+}
+.toast[data-kind="info"] { --ink: var(--info); }
+.toast[data-kind="ok"] { --ink: var(--ok); }
+.toast[data-kind="warn"] { --ink: var(--warn); }
+.toast[data-kind="error"] { --ink: var(--danger); }
+.toast:not([data-kind="busy"]) { cursor: pointer; }
+.toast-icon {
+  padding-top: 4px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+.toast-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 3px; }
+.toast-title { color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.toast-message { color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.toast-close { align-self: start; min-width: 28px; min-height: 28px; padding: 0; border-radius: 2px; color: var(--muted); font-size: 18px; line-height: 1; }
+/* Segments fill as work completes. */
+.toast-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: calc(var(--progress, 0) * 100%);
+  background: repeating-linear-gradient(to right, var(--ink) 0 6px, transparent 6px 8px);
+  transition: width .25s ease;
+}
+.toast.indeterminate .toast-progress { width: 35%; animation: toast-sweep 1.2s steps(12) infinite; }
+.toast.leaving { opacity: 0; transform: translateY(-3px); transition: opacity .2s, transform .2s; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-3px); } }
+@keyframes toast-sweep { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+
+/* --- dialog ---------------------------------------------------------------- */
+
+.dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  color: var(--text-2);
+  box-shadow: var(--shadow-pop);
+}
+.dialog::backdrop { background: rgba(6, 8, 12, .55); backdrop-filter: blur(3px); }
+.dialog h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
+.dialog p { margin: 0 0 14px; white-space: pre-line; }
+.dialog input { width: 100%; margin-bottom: 14px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog-actions button { min-width: 76px; }
+.dialog-actions button.primary.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.dialog-actions button.primary.danger:hover:not(:disabled) { filter: brightness(.93); background: var(--danger); }
+
+/* Over the board, a wide top bar is empty in the middle: the one place a
+   notice hides nothing. */
+@media (min-width: 1100px) { body[data-workspace="keymap"] .toasts { top: 6px; } }
+
+/* --- smaller windows -------------------------------------------------------- */
+
+@media (max-width: 1240px) {
+  body:not([data-workspace="keymap"]) main { grid-template-columns: minmax(0, 1fr) 320px; }
+}
+
+/* Half a laptop screen: the choices wrap under the tray's keyboard. */
+@media (max-width: 899px) {
+  :root { --edge: 16px; }
+  .rail { width: 124px; }
+  .tray { --u: clamp(24px, min((100vw - 156px) / 16, 3.6vh), 44px); }
+  .tray-picks { grid-template-columns: minmax(0, 1fr); }
+  .tray-form { grid-template-columns: minmax(0, 1fr); }
+  /* Combos and firmware need the width, so they stack and the page scrolls. */
+  body:not([data-workspace="keymap"]) { height: auto; grid-template-rows: auto auto; }
+  body:not([data-workspace="keymap"]) main { grid-template: "stage" auto "tray" auto "side" auto / minmax(0, 1fr); row-gap: 14px; padding: 0 var(--edge) 16px; }
+  body[data-workspace="combos"] .stage { height: clamp(260px, 44vh, 460px); padding-inline: 0; }
+  .firmware-workspace > :first-child { margin-left: 0; }
+}
+
+/* A phone: layers across the top, and the tray scrolls inside its own box. */
+@media (max-width: 640px) {
+  body { height: auto; min-height: 100dvh; grid-template: "top" auto "rail" auto "main" auto / minmax(0, 1fr); }
+  body[data-workspace="keymap"]:has(.guide:not([hidden])) { grid-template-rows: auto 0 minmax(0, 1fr); }
+  .rail { flex-direction: row; align-items: center; width: auto; border-right: 0; border-bottom: 1px solid var(--line-soft); overflow: auto hidden; }
+  .layer-list { flex-direction: row; }
+  .layer { flex: 0 0 116px; }
+  #add-layer { flex: none; }
+  .stage { min-height: 300px; }
+  .tray { --u: 26px; position: sticky; bottom: 0; max-height: 62dvh; overflow: auto; }
+  #tray-close { position: absolute; top: 12px; right: 12px; }
+  .tray-picks { overflow-x: auto; }
+  .find { width: 100%; }
+  .find ul { top: calc(100% + 6px); bottom: auto; width: 100%; }
+}
+
+@media (pointer: coarse) { .tray { --u: 40px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@media (forced-colors: active) {
+  :is(button, input, select, .key, .layer-tab.active) { border: 1px solid ButtonText; }
+  .key.selected, .combo-row.active, .layer-tab.active, .slots [aria-pressed="true"] { outline: 2px solid Highlight; }
+}

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfcfc">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
+<script>
+  try {
+    const theme = localStorage.getItem("keychain.theme");
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  } catch { /* Storage may be disabled. */ }
+</script>
+<title>kmap</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-workspace="keymap">
+<a class="skip-link" href="#main-content">Skip to workspace</a>
+<nav id="rail" class="rail" aria-label="Layers" hidden>
+  <div id="layers" class="layer-list" role="tablist" aria-label="Layers" aria-orientation="vertical"></div>
+  <button id="add-layer" class="ghost" data-icon="&#xf067;" disabled>Add a layer</button>
+</nav>
+<div id="layer-menu" class="menu" popover>
+  <button id="rename-layer" data-icon="&#xf040;" disabled title="Or double-click the layer">Rename&hellip;</button>
+  <button id="duplicate-layer" data-icon="&#xf0c5;" disabled>Duplicate&hellip;</button>
+  <button id="move-up" data-icon="&#xf062;" disabled>Move up</button>
+  <button id="move-down" data-icon="&#xf063;" disabled>Move down</button>
+  <button id="remove-layer" data-icon="&#xf1f8;" class="danger" disabled>Remove&hellip;</button>
+  <p id="layer-slots-note" class="menu-note" hidden></p>
+</div>
+
+<header class="topbar">
+  <h1 class="sr-only">kmap</h1>
+  <div class="keyboard-identity">
+    <h2 class="keyboard-switch">
+      <span id="keyboard-name">kmap</span>
+      <button id="keyboard-switcher" type="button" class="ghost" popovertarget="keyboard-menu" hidden>
+        <span id="keyboard-switch-name">kmap</span>
+      </button>
+    </h2>
+    <span id="keyboard-connection" class="connection-badge" data-state="busy">Checking Bluetooth…</span>
+    <button id="battery" class="battery ghost" type="button" data-state="starting" aria-label="Refresh battery levels" hidden></button>
+  </div>
+  <button id="nav-keymap" data-panel="keymap" data-icon="&#xf060;" hidden>Back to keys</button>
+  <span class="spacer"></span>
+  <span id="save-status" class="save-status" role="status" hidden>Saved</span>
+  <div id="dirty-group" class="group" hidden>
+    <span id="dirty" class="unsaved" role="status">Unsaved</span>
+    <button id="discard" data-icon="&#xf0e2;" class="ghost" disabled title="Go back to the last saved keymap">Undo</button>
+    <button id="save" data-icon="&#xf0c7;" class="primary" disabled title="Keep these changes on the keyboard">Save</button>
+  </div>
+  <button id="more" class="ghost" data-icon="&#xf141;" popovertarget="more-menu" aria-label="Menu"></button>
+</header>
+<div id="keyboard-menu" class="menu" popover aria-label="Switch keyboard">
+  <div id="bluetooth-keyboards"></div>
+  <button id="switch-usb" type="button" hidden>Choose USB keyboard…</button>
+</div>
+<div id="more-menu" class="menu" popover>
+  <button id="typing-toggle" data-icon="&#xf11c;" disabled>Test keys</button>
+  <button id="nav-combos" data-panel="combos" data-icon="&#xf0c1;" hidden>Corne combos <span id="combo-count" class="count"></span></button>
+  <button id="nav-firmware" data-panel="firmware" data-icon="&#xf2db;" hidden>Corne firmware <span id="firmware-badge" class="badge" hidden></span></button>
+  <button id="reload" data-icon="&#xf021;" title="Read the latest layers and keys from the keyboard" hidden disabled>Refresh keymap</button>
+  <button id="disconnect" data-icon="&#xf127;" title="Close the editor connection. The keyboard stays connected for typing." hidden disabled>Disconnect</button>
+  <button id="log-toggle" data-icon="&#xf0ca;" aria-expanded="false" aria-controls="log">Activity</button>
+  <select id="layout" title="Physical layout" aria-label="Physical layout" hidden disabled></select>
+  <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-label="Dark theme" aria-checked="false">
+    <span class="theme-light" data-icon="&#xf185;" aria-hidden="true">Light</span>
+    <span class="theme-dark" data-icon="&#xf186;" aria-hidden="true">Dark</span>
+  </button>
+</div>
+
+<main id="main-content" tabindex="-1">
+  <section id="keymap-workspace" class="stage" aria-label="Keyboard">
+    <section id="connection-guide" class="guide" aria-labelledby="connection-title">
+      <svg id="connection-preview" aria-hidden="true" focusable="false"></svg>
+      <div role="status" aria-atomic="true">
+        <h2 id="connection-title" tabindex="-1">Connect your keyboard</h2>
+        <p id="connection-detail">Checking Bluetooth…</p>
+      </div>
+      <div class="guide-actions">
+        <div id="connection-options">
+          <button id="connect-bluetooth" aria-describedby="connection-detail" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12-6 4V2l6 4L6 18"/></svg>
+            <span>Bluetooth</span>
+          </button>
+          <button id="connect" class="primary" aria-describedby="connection-hint" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V3m-3 3 3-3 3 3M6 9v4l6 4m0-4 6-4V7"/><circle cx="12" cy="20" r="1.5"/><circle cx="6" cy="8" r="1.3"/><path d="M17 5h2v2h-2z"/></svg>
+            <span>USB</span>
+          </button>
+        </div>
+        <progress id="connection-progress" aria-label="Loading keymap" max="1" hidden></progress>
+        <button id="retry-keymap" class="primary" hidden>Read again</button>
+        <button id="guide-disconnect" class="ghost" hidden>Disconnect</button>
+      </div>
+    </section>
+
+    <div id="board-fit" class="board-fit" role="region" aria-label="Keyboard layout; scroll horizontally on small screens" tabindex="0">
+      <div class="board-canvas">
+        <div class="case">
+          <div id="keyboard" class="keyboard"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="typing" class="typing" hidden>
+      <div id="typing-readout" class="typing-readout"></div>
+      <button id="typing-stop">Stop test</button>
+    </div>
+  </section>
+
+  <p id="connection-hint" class="hint-bar">For USB, use a data cable and select the keyboard’s serial port.</p>
+  <p id="board-instruction" class="hint-bar" hidden>Pick a key to change it.</p>
+
+  <section id="tray" class="tray" aria-label="Key editor" hidden>
+    <div class="tray-head">
+      <div class="slots" role="group" aria-label="What to change">
+        <button id="slot-tap" aria-pressed="true"><span>When tapped</span><b></b></button>
+        <button id="slot-hold" aria-pressed="false"><span>When held</span><b></b></button>
+      </div>
+      <div id="tray-mods" class="tray-mods" role="group" aria-label="Pressed together with it"><span>With</span></div>
+      <div class="find">
+        <input id="find-key" type="search" role="combobox" aria-label="Find a key" aria-expanded="false" aria-controls="find-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Find a key">
+        <ul id="find-results" role="listbox" aria-label="Matching keys" hidden></ul>
+      </div>
+      <button id="tray-close" class="ghost" aria-label="Close" title="Close (Esc)">&times;</button>
+    </div>
+    <div id="tray-picks" class="tray-picks">
+      <div id="tray-keys" class="tray-keys" role="group" aria-label="Keys to choose from"></div>
+      <dl id="tray-more" class="tray-more"></dl>
+    </div>
+    <div id="tray-form" class="tray-form" hidden></div>
+  </section>
+
+  <section id="panel-combos" class="panel" aria-label="Combos" hidden>
+    <div class="panel-head">
+      <div><h3>Eyelash Corne combos</h3><span id="combo-note" class="note">Press two or more keys together to trigger one action.</span></div>
+      <div class="panel-actions">
+        <button id="combo-new" data-icon="&#xf067;" class="primary">Create a combo</button>
+        <button id="combo-reload" data-icon="&#xf021;" type="button" title="Read combos from the local keymap file again">Reload</button>
+      </div>
+    </div>
+    <div id="combos-board-note" class="notice" hidden><strong></strong><span></span></div>
+    <div class="context-note"><span class="mini-label">REQUIRES FIRMWARE UPDATE</span><p>Combos are saved to your local keymap file. After editing, open Firmware to build and install them on both halves.</p><button class="text-link" data-go="firmware">Go to firmware &#8594;</button></div>
+    <div id="combo-list" class="combo-list"><span class="empty">Loading&hellip;</span></div>
+    <div id="combo-editor" hidden></div>
+    <datalist id="binding-options"></datalist>
+  </section>
+
+  <section id="panel-firmware" class="firmware-workspace" aria-label="Firmware" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <div><h3>Build Eyelash Corne firmware</h3><span class="note">Use this for combo changes or a firmware update. Ordinary key edits only need Save.</span></div>
+        <span class="spacer"></span>
+        <span id="repo-state" class="note"></span>
+      </div>
+      <div id="firmware-board-note" class="notice" hidden><strong></strong><span></span></div>
+      <ol class="steps">
+        <li data-step="commit">
+          <span class="dot"></span>
+          <div class="step-body">
+            <strong>Send your changes to GitHub</strong>
+            <div class="step-detail" id="step-commit-detail">Commit &amp; push saves the local keymap to GitHub so it can be built. Only the keymap file is included.</div>
+            <div class="step-actions">
+              <input id="commit-message" placeholder="Describe this update (optional)" aria-label="Commit message">
+              <button id="do-commit" class="primary" disabled>Commit &amp; push</button>
+              <button id="do-use-current" type="button" title="Use the GitHub build for this exact pushed commit without creating another commit">Use existing build</button>
+            </div>
+          </div>
+        </li>
+        <li data-step="build">
+          <span class="dot"></span>
+          <div class="step-body">
+            <strong>Wait for the firmware build</strong>
+            <div class="step-detail" id="step-build-detail">Waiting for a pushed commit.</div>
+          </div>
+        </li>
+      </ol>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Install firmware</h3></div>
+      <ol class="steps">
+        <li class="settings-choice">
+          <span class="dot"></span>
+          <div class="step-body">
+            <strong>Keep your saved keys &amp; pairings</strong>
+            <div class="step-detail">Recommended for combo changes and normal firmware updates.</div>
+            <div class="step-actions">
+              <button id="do-skip-reset" type="button" disabled>Keep settings &amp; continue</button>
+            </div>
+            <details id="reset-options" class="advanced-options">
+              <summary>Advanced: clear saved settings</summary>
+              <p class="small-help">A full reset erases custom key changes and Bluetooth pairings. Use it only to start fresh or troubleshoot.</p>
+              <ol class="reset-steps">
+              <li data-step="reset-left">
+                <span class="dot"></span>
+                <div class="step-body">
+                  <strong>Clear saved settings on the left <span class="opt">optional</span></strong>
+                  <div class="step-detail" id="step-reset-left-detail">
+                    Wipes Studio key overrides and Bluetooth bonds. Not needed for combo changes. Skip to keep your keybinds.
+                  </div>
+                  <div class="step-actions">
+                    <button id="do-reset-left" disabled>Flash settings reset</button>
+                    <button id="do-rpc-reset" type="button" class="ghost" title="Wipes Studio keybind overrides only, not combos">Reset saved keymap</button>
+                  </div>
+                </div>
+              </li>
+              <li data-step="reset-right">
+                <span class="dot"></span>
+                <div class="step-body">
+                  <strong>Clear saved settings on the right <span class="opt">optional</span></strong>
+                  <div class="step-detail" id="step-reset-right-detail">Plug in the right half, double-tap reset, then flash settings reset.</div>
+                  <div class="step-actions">
+                    <button id="do-reset-right" disabled>Flash settings reset</button>
+                  </div>
+                </div>
+              </li>
+              </ol>
+            </details>
+          </div>
+        </li>
+        <li data-step="flash-left">
+          <span class="dot"></span>
+          <div class="step-body">
+            <strong>Install on the left half</strong>
+            <div class="step-detail" id="step-flash-left-detail">Double-tap reset on the left half (studio firmware).</div>
+            <div class="step-actions">
+              <button id="do-flash-left" disabled>Flash left</button>
+            </div>
+          </div>
+        </li>
+        <li data-step="flash-right">
+          <span class="dot"></span>
+          <div class="step-body">
+            <strong>Install on the right half</strong>
+            <div class="step-detail" id="step-flash-right-detail">
+              Combos on N/M/, etc. live on the right. Flash this half too or old combos may still work.
+            </div>
+            <div class="step-actions">
+              <button id="do-flash-right" disabled>Flash right</button>
+            </div>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<div id="log" class="log" hidden></div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<dialog id="dialog" class="dialog" aria-labelledby="dialog-title" aria-describedby="dialog-body">
+  <form method="dialog">
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-body"></p>
+    <input id="dialog-input" hidden autocomplete="off" aria-labelledby="dialog-title">
+    <div class="dialog-actions">
+      <button value="cancel" id="dialog-cancel" type="button">Cancel</button>
+      <button value="ok" id="dialog-ok" class="primary">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

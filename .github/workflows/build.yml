@@ -1,0 +1,122 @@
+name: Build ZMK firmware (vendored)
+
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore:
+      - "keymap-drawer/**"
+      - "vendor/VENDOR_LOCK.yml"
+      - "VENDOR.md"
+
+jobs:
+  matrix:
+    runs-on: ubuntu-22.04
+    name: Fetch Build Keyboards
+    outputs:
+      build_matrix: ${{ steps.matrix.outputs.build_matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch Build Matrix
+        id: matrix
+        run: |
+          build_matrix=$(yq -oj -I0 'build.yaml')
+          echo "build_matrix=${build_matrix}" >> "$GITHUB_OUTPUT"
+          yq -oj 'build.yaml'
+
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: zmkfirmware/zmk-build-arm:3.5
+    needs: matrix
+    name: Build
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.matrix.outputs.build_matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache west modules
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: |
+            build/west/modules/
+            build/west/tools/
+            build/west/zephyr/
+            build/west/bootloader/
+          key: ${{ runner.os }}-zephyr-3.5-${{ hashFiles('config/west.yml', 'vendor/zmk/app/west.yml') }}
+
+      - name: Setup vendored workspace
+        run: bash scripts/setup-vendor-workspace.sh
+
+      - name: West Init
+        working-directory: build/west
+        run: west init -l config
+
+      - name: West Update
+        working-directory: build/west
+        run: west update --fetch-opt=--filter=tree:0
+
+      - name: West Zephyr export
+        working-directory: build/west
+        run: west zephyr-export
+
+      - name: Build firmware
+        working-directory: build/west
+        shell: bash
+        env:
+          board: ${{ matrix.board }}
+          shield: ${{ matrix.shield }}
+          artifact_name: ${{ matrix.artifact-name }}
+          snippet: ${{ matrix.snippet }}
+          cmake_args: ${{ matrix.cmake-args }}
+        run: |
+          build_dir=$(mktemp -d)
+          extra_modules="$GITHUB_WORKSPACE"
+          for module in zmk-behavior-runtime-sensor-rotate zmk-module-ble-management \
+            zmk-module-battery-history zmk-module-settings-rpc zmk-module-runtime-input-processor; do
+            extra_modules+=";$GITHUB_WORKSPACE/vendor/$module"
+          done
+
+          west_args=()
+          if [[ -n "$snippet" ]]; then west_args+=(-S "$snippet"); fi
+          read -r -a cmake_options <<< "$cmake_args"
+          if [[ -n "$shield" ]]; then cmake_options+=("-DSHIELD=$shield"); fi
+
+          west build -s zmk/app -d "$build_dir" -b "$board" "${west_args[@]}" -- \
+            "-DZMK_CONFIG=$GITHUB_WORKSPACE/config" "-DZMK_EXTRA_MODULES=$extra_modules" \
+            "${cmake_options[@]}"
+
+          echo "build_dir=$build_dir" >> "$GITHUB_ENV"
+          echo "artifact_name=${artifact_name:-${shield:+$shield-}${board}-zmk}" >> "$GITHUB_ENV"
+
+      - name: Rename artifacts
+        shell: sh -x {0}
+        run: |
+          mkdir "${{ env.build_dir }}/artifacts"
+          if [ -f "${{ env.build_dir }}/zephyr/zmk.uf2" ]; then
+            cp "${{ env.build_dir }}/zephyr/zmk.uf2" "${{ env.build_dir }}/artifacts/${{ env.artifact_name }}.uf2"
+          elif [ -f "${{ env.build_dir }}/zephyr/zmk.bin" ]; then
+            cp "${{ env.build_dir }}/zephyr/zmk.bin" "${{ env.build_dir }}/artifacts/${{ env.artifact_name }}.bin"
+          fi
+
+      - name: Archive firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-${{ env.artifact_name }}
+          path: ${{ env.build_dir }}/artifacts
+
+  merge:
+    runs-on: ubuntu-latest
+    needs: build
+    name: Merge Output Artifacts
+    steps:
+      - name: Merge Artifacts
+        uses: actions/upload-artifact/merge@v4
+        with:
+          name: firmware
+          pattern: artifact-*
+          delete-merged: true

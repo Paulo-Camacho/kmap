@@ -1,0 +1,6 @@
+config CORNE_POWER_TELEMETRY
+    bool "Report per-half USB power over Bluetooth"
+    depends on SOC_NRF52840 && ZMK_BLE && ZMK_SPLIT_RELAY_EVENT
+    help
+      Expose each half's VBUS detection. This reports USB power, not the
+      charger's active/full state, which nice!nano does not expose to the CPU.

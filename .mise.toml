@@ -1,0 +1,3 @@
+# Make the project launcher available as `run` while inside this checkout.
+[env]
+_.path = ["{{config_root}}/bin"]

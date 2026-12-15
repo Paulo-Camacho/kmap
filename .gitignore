@@ -1,0 +1,61 @@
+build/
+/zmk/
+/modules/
+.west/
+# must not live in config/ (breaks Draw Keymap CI)
+config/eyelash_corne.json
+# third-party sources are committed under vendor/
+__pycache__/
+
+# kmap battery helper venv (created by serve.sh)
+tools/keymap-studio/.venv/
+
+.agents/
+.claude/
+.codex/
+.copilot/
+.cursor/
+.gemini/
+.llm/
+.opencode/
+.roo/
+.aider*
+.continue/
+.windsurf/
+
+# generated files and caches
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.swp
+*.swo
+*.py[cod]
+.venv/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+coverage/
+dist/
+
+# Local / private working material (not for public git)
+.hidden/
+prototypes/
+AGENTS.md
+.aws/
+.ssh/
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+id_rsa
+id_ed25519
+
+
+LAYOUT.md
+VENDOR.md
