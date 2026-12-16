@@ -44,10 +44,15 @@
   </div>
   <button id="nav-keymap" data-panel="keymap" data-icon="&#xf060;" hidden>Back to keys</button>
   <span class="spacer"></span>
-  <span id="save-status" class="save-status" role="status" hidden>Saved</span>
-  <div id="dirty-group" class="group" hidden>
-    <span id="dirty" class="unsaved" role="status">Unsaved</span>
-    <button id="discard" data-icon="&#xf0e2;" class="ghost" disabled title="Go back to the last saved keymap">Undo</button>
+  <div id="keymap-actions" class="group" hidden>
+    <div id="undo-controls" role="group" aria-label="Undo changes">
+      <button id="undo" type="button" aria-keyshortcuts="Control+Z Meta+Z" disabled>
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 3 2.5 7.5 7 12M3 7.5h9a5 5 0 0 1 0 10H9"/></svg>
+        Undo
+      </button>
+      <button id="discard" type="button" disabled title="Restore the last saved keymap">Undo all</button>
+    </div>
+    <span id="save-status" class="save-status" role="status">Saved</span>
     <button id="save" data-icon="&#xf0c7;" class="primary" disabled title="Keep these changes on the keyboard">Save</button>
   </div>
   <button id="more" class="ghost" data-icon="&#xf141;" popovertarget="more-menu" aria-label="Menu"></button>
@@ -121,6 +126,7 @@
         </div>
         <div id="tray-mods" class="tray-mods" role="group" aria-label="Pressed together with it"><span>With</span></div>
         <button id="tray-view" type="button" aria-controls="tray-picks">Show actions</button>
+        <button id="tray-advanced" type="button" aria-controls="tray-form" aria-expanded="false" title="Show all keyboard actions and their settings">More</button>
       </div>
       <div class="tray-search">
         <div class="find">
@@ -132,11 +138,11 @@
         <button id="tray-close" class="ghost" aria-label="Close" title="Close (Esc)">&times;</button>
       </div>
     </div>
-    <div id="tray-picks" class="tray-picks">
+    <div id="tray-picks" class="tray-body tray-picks">
       <div id="tray-keys" class="tray-keys" role="group" aria-label="Keys to choose from"></div>
-      <dl id="tray-more" class="tray-more"></dl>
+      <div id="tray-more" class="tray-more"></div>
     </div>
-    <div id="tray-form" class="tray-form" hidden></div>
+    <div id="tray-form" class="tray-body tray-form" hidden></div>
   </section>
 
   <section id="panel-combos" class="panel" aria-label="Combos" hidden>

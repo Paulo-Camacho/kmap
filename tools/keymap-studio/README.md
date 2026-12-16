@@ -93,13 +93,20 @@ then:
   up with a standard keyboard: click what the key should do, or drag it onto any
   key. it takes effect on the next keypress, and the tray moves on to the next
   key. **esc** closes it.
-- **when tapped** and **when held** are the two halves of a key. choose one, then
+- **tap** and **hold** are the two halves of a key. choose one, then
   pick what it does. **with** adds ctrl, shift, alt or super to the next key you
   pick.
-- **find a key** searches every key and every action the firmware has. **more…**
-  opens the full form, for actions with values to fill in.
-- a dot marks each key that is not saved yet, and the top bar counts them.
-  **save** writes them to flash; **undo** goes back to the last saved keymap.
+- press **/** to search keys and actions while editing. use **↑** and **↓**
+  to move through matches, **enter** to choose one, and **esc** to clear.
+  in narrow windows, **show actions** switches from keys to layers, media
+  and other actions. **more** opens the full action form, and **go back** returns
+  to the key choices.
+- **undo** (ctrl+z or cmd+z) steps back one key edit and selects that key on
+  its layer. saving or reloading the keymap starts a fresh undo history.
+- a dot marks each changed key. **save** writes the changes to flash.
+  **undo all** asks before restoring the entire saved keymap, including layers
+  and the physical layout. some firmware still reports unsaved changes after
+  you undo the last key edit.
 - if the editor disconnects, reconnect to read the keyboard’s current keymap
   and check which changes are still unsaved.
 - click the keyboard name in the header to switch directly to another available

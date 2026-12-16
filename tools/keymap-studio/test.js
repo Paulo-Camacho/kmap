@@ -10,7 +10,7 @@ import { encodeKeycode, keycodeName, usageGroups, searchText, bindingKind, PAGE_
 import { parseCombos, writeCombos, comboAppliesToLayer, findBlock } from "./combos.js";
 import { parseKeymapLayerNames, parseKeyPositions } from "./keymap-layers.js";
 import { EYELASH_CORNE_PHYSICAL_KEYS } from "./physical-layout.js";
-import { TRAY_KEYS, layerKey, simpleActions, splitBinding, withHold, withTap } from "./tray.js";
+import { BindingHistory, TRAY_KEYS, layerKey, simpleActions, splitBinding, withHold, withTap } from "./tray.js";
 
 let failures = 0;
 function check(name, fn) {
@@ -517,6 +517,54 @@ const BEHAVIORS = new Map([
 const key = (id) => encodeKeycode(PAGE_KEYBOARD, id);
 const [A, ESC, LCTRL] = [key(0x04), key(0x29), key(0xe0)];
 const press = (usage) => ({ behaviorId: 1, param1: usage, param2: 0 });
+
+check("undo restores each full binding in reverse order across keys and layers", () => {
+  const history = new BindingHistory();
+  const base = { bindings: [press(A), press(ESC)] };
+  const fn = { bindings: [press(LCTRL)] };
+  const held = withHold(press(A), { usage: LCTRL }, BEHAVIORS);
+  function write(layer, position, binding, undo = false) {
+    history.begin(layer, position, binding, undo);
+    layer.bindings[position] = binding;
+    assert.equal(history.last, undefined, "wait for the keyboard before offering undo");
+    history.accept();
+  }
+  assert.equal(history.begin(base, 0, press(A)), false, "no change");
+  write(base, 0, held);
+  write(base, 0, press(ESC));
+  write(fn, 0, press(A));
+  write(base, 1, press(A));
+  for (const [layer, position, binding] of [[base, 1, press(ESC)], [fn, 0, press(LCTRL)], [base, 0, held], [base, 0, press(A)]]) {
+    assert.equal(history.last.layer, layer);
+    assert.equal(history.last.position, position);
+    assert.deepEqual(history.last.before, binding);
+    write(layer, position, binding, true);
+  }
+  assert.equal(history.last, undefined);
+});
+
+check("a rejected undo can be retried without losing a step", () => {
+  const history = new BindingHistory();
+  const layer = { bindings: [press(A)] };
+  history.begin(layer, 0, press(ESC));
+  layer.bindings[0] = press(ESC);
+  history.accept();
+  history.begin(layer, 0, history.last.before, true);
+  assert.deepEqual(history.reject(), press(ESC));
+  assert.deepEqual(history.last.before, press(A));
+});
+
+check("a rejected pick never becomes the undo target of a later pick", () => {
+  const history = new BindingHistory();
+  const layer = { bindings: [press(A)] };
+  history.begin(layer, 0, press(ESC));
+  layer.bindings[0] = press(ESC);
+  history.begin(layer, 0, press(LCTRL));
+  layer.bindings[0] = press(LCTRL);
+  assert.equal(history.reject(), null, "keep the newer pick visible");
+  history.accept();
+  assert.deepEqual(history.last.before, press(A));
+});
 
 check("the tray draws each key once, and none of them overlap", () => {
   assert.equal(new Set(TRAY_KEYS.map((k) => k.usage)).size, TRAY_KEYS.length);

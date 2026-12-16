@@ -10,7 +10,7 @@ import { core, keymap as keymapReq } from "./messages.js";
 import { readStudioKeymap, hasCompleteBindings } from "./keymap-read.js";
 import { connectionView, describeStudioFailure } from "./connection-status.js";
 import {
-  TRAY_KEYS, layerKey, paramSlots, sameBinding, simpleActions, slotHas, splitBinding, withHold, withTap,
+  BindingHistory, TRAY_KEYS, layerKey, paramSlots, sameBinding, simpleActions, slotHas, splitBinding, withHold, withTap,
 } from "./tray.js";
 import {
   MODIFIERS, MODIFIER_KEYS, PAGE_CONSUMER, PAGE_KEYBOARD,
@@ -35,6 +35,7 @@ const state = {
   trayForm: false,     // the tray shows the full form instead of its keyboard
   dirty: false,
   changed: new Map(),  // keys not saved yet, each with its last saved binding
+  history: new BindingHistory(),
   // Combos are not part of the RPC protocol; they come from the .keymap file.
   keymapText: null,
   keymapPath: "",
@@ -320,6 +321,10 @@ function canEdit() {
   return editorReady() && !state.changingLayers && !state.saving;
 }
 
+function canPersist() {
+  return canEdit() && state.dirty && !state.history.busy;
+}
+
 function checkEditorSession(epoch) {
   if (!client.connected || client.connectionEpoch !== epoch) throw new Error("The editor disconnected. Reconnect to your keyboard.");
 }
@@ -336,6 +341,7 @@ function useLayouts(layouts) {
 }
 
 function useKeymap(keymap) {
+  state.history = new BindingHistory();
   state.keymap = keymap;
   if (state.layerIndex >= keymap.layers.length) state.layerIndex = 0;
 }
@@ -351,7 +357,28 @@ async function refreshDirty(epoch = client.connectionEpoch) {
   checkEditorSession(epoch);
   const res = await send("keymap", keymapReq.checkUnsavedChanges());
   checkEditorSession(epoch);
-  setDirty(res.unsaved);
+  if (!state.history.busy) setDirty(res.unsaved);
+}
+
+function renderKeymapActions() {
+  const keymap = state.panel === "keymap";
+  const dirty = state.dirty || state.saving;
+  $("keymap-actions").hidden = !editorReady() || (!keymap && !dirty);
+  const status = $("save-status");
+  const text = dirty ? (state.changed.size ? `${state.changed.size} unsaved` : "Unsaved") : "Saved";
+  if (status.textContent !== text) status.textContent = text;
+  status.classList.toggle("unsaved", dirty);
+
+  const persistable = canPersist();
+  $("save").disabled = !persistable;
+  $("discard").disabled = !persistable;
+
+  const last = state.history.last;
+  $("undo").hidden = !keymap;
+  $("undo").disabled = !canEdit() || state.typing || !last;
+  $("undo").title = last
+    ? `Restore ${bindingLabel(last.before).title} on ${layerLabel(last.layer, layerIndexOf(last.layer.id))} (Ctrl+Z)`
+    : "Undo the last key change (Ctrl+Z)";
 }
 
 function setDirty(dirty) {
@@ -360,13 +387,7 @@ function setDirty(dirty) {
     state.changed.clear();
     renderKeyboard();
   }
-  const ready = editorReady();
-  $("dirty").textContent = state.changed.size ? `${state.changed.size} unsaved` : "Unsaved";
-  const show = ready && (dirty || state.saving);
-  $("dirty-group").hidden = !show;
-  $("save").disabled = !show || state.saving || state.changingLayers;
-  $("discard").disabled = !show || state.saving || state.changingLayers;
-  $("save-status").hidden = !ready || show;
+  renderKeymapActions();
 }
 
 // Reads everything the editor needs. onProgress gets 0-1: the behavior
@@ -1282,7 +1303,7 @@ function renderPicks() {
     const button = keyButton(usage);
     button.textContent = button.textContent.replace(/^R /, "");
     const { length } = button.textContent;
-    button.style.cssText = `--x:${x};--y:${y};--w:${w};--size:${length < 2 ? .44 : length < 4 ? .35 : .3}`;
+    button.style.cssText = `--x:${x};--y:${y};--w:${w};--size:${length < 2 ? .44 : length < 4 ? .35 : .32}`;
     if (WIDE.test(button.textContent)) button.classList.add("wide");
     button.insertAdjacentHTML("afterbegin", keycapArt(w * 100, 100));
     return button;
@@ -1296,11 +1317,8 @@ function renderPicks() {
   const nothing = pickButton("nothing", () => choose(state.slot === "hold"
     ? withHold(selectedBinding(), null, state.behaviors)
     : actions.find((a) => a.label === "None")?.binding), { title: "Do nothing" });
-  const more = tapOnly(pickButton("more…", () => { state.trayForm = true; renderTray(); $("behavior-type")?.focus(); },
-    { title: "Every action this keyboard has" }));
-  more.draggable = false;
 
-  const rows = {
+  const groups = {
     Layers: layers.map((layer, index) => {
       const label = layerLabel(layer, index);
       const button = pickButton(label, () => pickLayer(layer.id), { title: `${label} layer, while held`, kind: "layer", hue: index % 6 });
@@ -1308,13 +1326,25 @@ function renderPicks() {
       return button;
     }),
     Media: MEDIA_KEYS.map(keyButton),
-    Keyboard: QUICK_ACTIONS.flatMap(([pattern, label]) => action(pattern, label)),
-    Other: [...action(/^transparent$/i, "pass through"), nothing, more],
+    Device: QUICK_ACTIONS.flatMap(([pattern, label]) => action(pattern, label)),
+    Other: [...action(/^transparent$/i, "pass through"), nothing],
   };
-  $("tray-more").replaceChildren(...Object.entries(rows).filter(([, picks]) => picks.length).flatMap(([name, picks]) => {
-    const dd = document.createElement("dd");
-    dd.append(...picks);
-    return [Object.assign(document.createElement("dt"), { textContent: name }), dd];
+  $("tray-more").replaceChildren(...Object.entries(groups).filter(([, picks]) => picks.length).map(([name, picks]) => {
+    const group = document.createElement("div");
+    group.className = "action-group";
+    group.setAttribute("role", "group");
+
+    const label = document.createElement("span");
+    label.className = "action-label";
+    label.id = `actions-${name.toLowerCase()}`;
+    label.textContent = name;
+    group.setAttribute("aria-labelledby", label.id);
+
+    const choices = document.createElement("div");
+    choices.className = "action-choices";
+    choices.append(...picks);
+    group.append(label, choices);
+    return group;
   }));
 }
 
@@ -1360,11 +1390,19 @@ function renderTray() {
   }
   // Each group remains reachable by Tab even when only one is visible.
   for (const group of [$("tray-keys"), $("tray-more")]) {
-    const stop = group.querySelector(".pick:enabled:focus, .pick:enabled.now") ?? group.querySelector(".pick:enabled");
+    const stop = group.querySelector(".pick:enabled:focus") ?? group.querySelector(".pick:enabled.now")
+      ?? group.querySelector(".pick:enabled");
     if (stop) stop.tabIndex = 0;
   }
 
   $("tray-picks").hidden = state.trayForm;
+  $("tray-view").disabled = state.trayForm;
+  const advanced = $("tray-advanced");
+  advanced.textContent = state.trayForm ? "Go back" : "More";
+  advanced.setAttribute("aria-expanded", String(state.trayForm));
+  advanced.disabled = holding && !state.trayForm;
+  advanced.title = advanced.disabled ? "Select Tap to edit the full binding."
+    : state.trayForm ? "Back to key choices" : "Show all keyboard actions and their settings";
   $("tray-form").hidden = !state.trayForm;
   $("tray-form").textContent = "";
   if (state.trayForm) renderTrayForm(binding);
@@ -1431,7 +1469,7 @@ function renderTrayForm(binding) {
   paramsHost.addEventListener("input", updateApply);
   paramsHost.addEventListener("change", updateApply);
   apply.addEventListener("click", () => choose(draftBinding()));
-  back.addEventListener("click", () => { state.trayForm = false; renderTray(); });
+  back.addEventListener("click", () => showTrayForm(false));
   actions.append(apply, back);
   host.append(behaviorField, paramsHost, actions);
   renderParams();
@@ -1440,9 +1478,18 @@ function renderTrayForm(binding) {
 
 // --- its controls ---
 
+function showTrayForm(show) {
+  state.trayForm = show;
+  renderTray();
+  const advanced = $("tray-advanced");
+  const target = show ? $("behavior-type") : advanced.disabled ? $("slot-hold") : advanced;
+  target?.focus({ preventScroll: true });
+}
+
 for (const slot of ["tap", "hold"]) {
   $(`slot-${slot}`).addEventListener("click", () => { state.slot = slot; renderTray(); });
 }
+$("tray-advanced").addEventListener("click", () => showTrayForm(!state.trayForm));
 $("tray-close").addEventListener("click", deselectKey);
 function showTrayActions(show) {
   $("tray-picks").classList.toggle("show-actions", show);
@@ -1477,7 +1524,9 @@ $("tray-picks").addEventListener("keydown", (event) => {
     if (!best || distance < best.distance) best = { pick, distance };
   }
   if (!best) return;
-  best.pick.closest(".tray-keys, .tray-more").querySelector(".pick[tabindex='0']")?.setAttribute("tabindex", "-1");
+  const group = best.pick.closest(".tray-keys, .tray-more");
+  const previous = group.querySelector(".pick[tabindex='0']");
+  if (previous) previous.tabIndex = -1;
   best.pick.tabIndex = 0;
   best.pick.focus();
 });
@@ -1603,12 +1652,11 @@ function setBinding(layer, position, binding) {
   setDirty(true);
 }
 
-async function applyBinding(binding) {
+function applyBinding(binding) {
   // Captured up front: the selection can move while the request is in flight.
   const layer = state.keymap?.layers[state.layerIndex];
   const position = state.keyPosition;
   if (!canEdit() || !layer || position === null) return;
-  const epoch = client.connectionEpoch;
   const behavior = state.behaviors.get(binding.behaviorId);
   const [p1] = paramSlots(behavior);
   // The firmware rejects usage 0 outright; catch it here so the reason is clear.
@@ -1616,25 +1664,55 @@ async function applyBinding(binding) {
     log("pick a key first: a bare modifier or empty selection is not a valid keycode", "error");
     return;
   }
-  // Shown at once, so a slow link never holds up the next pick. The keyboard
-  // has the last word: if it refuses, the key goes back.
-  const before = layer.bindings[position];
+  writeBinding(layer, position, binding);
+}
+
+function undoLast() {
+  const last = state.history.last;
+  if (!last || !canEdit() || state.typing || state.panel !== "keymap") return;
+  const { layer, position, before } = last;
+  const index = state.keymap.layers.indexOf(layer);
+  if (index < 0) return;
+  if (index !== state.layerIndex) {
+    state.layerIndex = index;
+    state.pressed.clear();
+    renderLayers();
+  }
+  writeBinding(layer, position, before, true);
+  selectKey(position);
+  if (document.activeElement === document.body) {
+    $("keyboard").querySelector(`[data-position="${position}"]`)?.focus({ preventScroll: true });
+  }
+}
+
+$("undo").addEventListener("click", undoLast);
+
+async function writeBinding(layer, position, binding, undo = false) {
+  const epoch = client.connectionEpoch;
+  const history = state.history;
+  if (!history.begin(layer, position, binding, undo)) return;
   setBinding(layer, position, binding);
   try {
     const res = await send("keymap", keymapReq.setLayerBinding(layer.id, position, binding));
     checkEditorSession(epoch);
+    if (history !== state.history) return;
     if (res.code !== 0) throw new Error(BINDING_ERRORS[res.code] ?? `code ${res.code}`);
+    history.accept();
     log(`key ${position} is now ${bindingLabel(binding).title}`, "ok", { toast: false });
   } catch (err) {
+    if (history !== state.history || !client.connected || client.connectionEpoch !== epoch) return;
     log(`Could not confirm the change to key ${position}: ${err.message}`, "error");
-    if (!client.connected || client.connectionEpoch !== epoch) return;
-    if (layer.bindings[position] === binding) {
+    const before = history.reject();
+    if (before) {
       setBinding(layer, position, before);
       const focused = document.activeElement?.closest("#keyboard .key")?.dataset.position;
+      if (layer === state.keymap.layers[state.layerIndex] && position === state.keyPosition) renderTray();
       renderKeyboard();
       if (focused !== undefined) $("keyboard").querySelector(`[data-position="${focused}"]`)?.focus({ preventScroll: true });
     }
   }
+  if (history.busy) return;
+  setDirty(state.dirty);
   try {
     await refreshDirty(epoch);
   } catch (err) {
@@ -2101,6 +2179,7 @@ function showPanel(name) {
     if (panel) panel.hidden = !on;
   }
   $("keymap-workspace").hidden = name === "firmware";
+  renderKeymapActions();
   renderWorkspace();
   renderTray();
   renderKeyboard();
@@ -2198,6 +2277,7 @@ function releaseKey(usage) {
 
 function setTyping(on) {
   state.typing = on;
+  renderKeymapActions();
   $("typing-toggle").textContent = on ? "Stop test" : "Test keys";
   $("typing").hidden = !on;
   if (on) selectKey(null);
@@ -2216,6 +2296,13 @@ $("typing-toggle").addEventListener("click", () => setTyping(!state.typing));
 $("typing-stop").addEventListener("click", () => setTyping(false));
 
 window.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !event.altKey && !event.shiftKey
+      && !event.isComposing && !state.typing && state.panel === "keymap" && !$("dialog").open
+      && !document.querySelector(":popover-open") && !event.target.closest?.("input, select, textarea, [contenteditable]")) {
+    event.preventDefault();
+    if (!event.repeat) undoLast();
+    return;
+  }
   if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing
       && !$("tray").hidden && !$("tray").inert && !$("dialog").open && !document.querySelector(":popover-open")
       && !event.target.closest?.("input, select, textarea, [contenteditable]")) {
@@ -3151,32 +3238,33 @@ $("reload").addEventListener("click", () => guarded(async () => {
   }
 }));
 
-async function persistKeymap(undo) {
-  if (!canEdit() || !state.dirty) return;
+async function persistKeymap(discardAll) {
+  if (!canPersist()) return;
   const epoch = client.connectionEpoch;
-  if (undo && !await confirmDialog(
-    "Undo unsaved changes?",
+  if (discardAll && !await confirmDialog(
+    "Undo all unsaved changes?",
     "Restore the last saved keymap. All changes applied since your last save will be undone.",
-    { confirmLabel: "Undo", danger: true },
+    { confirmLabel: "Undo all", danger: true },
   )) return;
-  if (!canEdit() || !state.dirty || client.connectionEpoch !== epoch) return;
+  if (!canPersist() || client.connectionEpoch !== epoch) return;
 
-  const button = $(undo ? "discard" : "save");
+  const button = $(discardAll ? "discard" : "save");
   const label = button.textContent;
   state.saving = true;
   let outcome;
   try {
-    button.textContent = undo ? "Undoing…" : "Saving…";
+    button.textContent = discardAll ? "Undoing…" : "Saving…";
     renderDevice();
     setDirty(state.dirty);
     renderAll();
-    outcome = await withToast(undo
+    outcome = await withToast(discardAll
       ? { title: "Undoing unsaved changes", failTitle: "Could not undo" }
       : { title: "Saving to keyboard", message: "Writing your changes to flash…", failTitle: "Could not save" }, async () => {
-      if (undo) {
+      if (discardAll) {
         const res = await send("keymap", keymapReq.discardChanges());
         checkEditorSession(epoch);
         if (!res.ok) throw new Error("The keyboard did not restore the saved keymap.");
+        state.history = new BindingHistory();
         // Discard also reverts the selected physical layout. Do not expose
         // the previous positions if the readback is interrupted.
         state.keymap = null;
@@ -3189,6 +3277,7 @@ async function persistKeymap(undo) {
       if (!res.result.ok) throw new Error(`The keyboard refused (code ${res.result.err}).`);
       // Editing is paused until this acknowledgment. A subsequent poll can
       // fail independently and must not turn an acknowledged save into a failure.
+      state.history = new BindingHistory();
       setDirty(false);
       return { title: "Saved to keyboard", message: "Your changes now survive a restart.", log: "saved to flash" };
     });
@@ -3255,7 +3344,7 @@ $("remove-layer").addEventListener("click", () => guarded(async () => {
   const doomed = state.keymap.layers[index];
   if (!await confirmDialog(
     `Remove layer \u201c${doomed.name || `Layer ${index}`}\u201d?`,
-    "Its keys go with it, and any key that switches to it will do nothing. Undo brings it back until you save.",
+    "Its keys go with it, and any key that switches to it will do nothing. Undo all restores the last saved keymap.",
     { confirmLabel: "Remove", danger: true },
   )) return;
   // The question was about this layer; do not remove another one instead.
@@ -3268,7 +3357,7 @@ $("remove-layer").addEventListener("click", () => guarded(async () => {
     state.keyPosition = null;
     await loadKeymap(epoch);
     await refreshDirty(epoch);
-    return { title: `Removed ${label}`, message: "Undo brings it back until you save." };
+    return { title: `Removed ${label}`, message: "Undo all restores the last saved keymap." };
   });
 }));
 
@@ -3428,7 +3517,8 @@ client.addEventListener("disconnected", () => {
   state.saving = false;
   state.changingLayers = false;
   $("save").textContent = "Save";
-  $("discard").textContent = "Undo";
+  $("discard").textContent = "Undo all";
+  state.history = new BindingHistory();
   state.keymap = null;
   state.layouts = null;
   state.layerIndex = 0;
@@ -3448,7 +3538,7 @@ client.addEventListener("error", (event) => log(String(event.detail?.message ?? 
 client.addEventListener("notification", (event) => {
   const note = event.detail;
   if (!note) return;
-  if (note.kind === "unsavedChangesStatusChanged") setDirty(note.unsaved);
+  if (note.kind === "unsavedChangesStatusChanged" && !state.history.busy) setDirty(note.unsaved);
   if (note.kind === "lockStateChanged") {
     const locked = Boolean(note.locked);
     if (state.locked === locked) return;
@@ -3494,6 +3584,9 @@ new ResizeObserver(([entry]) => {
   const height = `${entry.target.offsetHeight}px`;
   if (document.documentElement.style.getPropertyValue("--topbar-h") !== height) document.documentElement.style.setProperty("--topbar-h", height);
 }).observe(document.querySelector(".topbar"));
+new ResizeObserver(([{ target, contentRect }]) => {
+  target.placeholder = contentRect.width < 215 ? "Search" : target.getAttribute("aria-label");
+}).observe($("find-key"));
 
 setConnectedUi(false);
 battery.start();

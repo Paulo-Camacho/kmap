@@ -52,8 +52,8 @@ if prompted, press the keyboard’s studio unlock binding.
 ## make it yours
 
 1. **choose a layer and a key.** set what it does when tapped or held.
-2. **try it immediately.** use **save** to keep changes after a restart or
-**undo** to restore the last saved keymap.
+2. **try it immediately.** **undo** (ctrl+z) steps back one key edit.
+**undo all** restores the last saved keymap. **save** keeps changes after a restart.
 3. **switch boards** from the keyboard name in the header. save any changes
 you want to keep on the current board first.
 

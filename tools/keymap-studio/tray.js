@@ -69,6 +69,44 @@ function holdKind(behavior) {
 export const sameBinding = (a, b) =>
   a.behaviorId === b.behaviorId && a.param1 === b.param1 && a.param2 === b.param2;
 
+// Picks appear immediately. StudioClient acknowledges them in request order.
+// Keep the undo stack separate from the count of distinct unsaved keys.
+export class BindingHistory {
+  #steps = [];
+  #pending = [];
+
+  get busy() {
+    return this.#pending.length > 0;
+  }
+
+  get last() {
+    return this.busy ? undefined : this.#steps.at(-1);
+  }
+
+  begin(layer, position, after, undo = false) {
+    const before = layer.bindings[position];
+    if (sameBinding(before, after)) return false;
+    this.#pending.push({ layer, position, before, after, undo });
+    return true;
+  }
+
+  accept() {
+    const edit = this.#pending.shift();
+    if (edit.undo) this.#steps.pop();
+    else if (!sameBinding(edit.before, edit.after)) this.#steps.push(edit);
+  }
+
+  reject() {
+    const { layer, position, before } = this.#pending.shift();
+    // Another pick may already be visible on this key. Its predecessor is
+    // the last accepted binding, never the rejected one.
+    const next = this.#pending.find(edit => edit.layer === layer && edit.position === position);
+    if (!next) return before;
+    next.before = before;
+    return null;
+  }
+}
+
 // Splits a binding into the key a tap sends and what holding it does: a key
 // ({ usage }) or a layer ({ layer }). Either is null when there is none.
 // `fixed` marks an action that cannot be one half of a key, like a Bluetooth

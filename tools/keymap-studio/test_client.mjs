@@ -7,7 +7,18 @@ import { frame, SOF, Unframer } from "./framing.js";
 import { BatteryMonitor, deviceKey, selectBluetoothDevice } from "./battery.js";
 import { readStudioKeymap, hasCompleteBindings } from "./keymap-read.js";
 import { connectionView, describeStudioFailure } from "./connection-status.js";
-import { brand, keyboardPreview, logoSvg } from "./wordmark.js";
+import { brand, keyboardPreview, keycap, keycapArt, logoSvg } from "./wordmark.js";
+import { TRAY_KEYS } from "./tray.js";
+
+test("editor and picker preserve the preview geometry of wide, tall and standard keys", () => {
+  const sizes = new Set(TRAY_KEYS.map(({ w }) => w * 100));
+  for (const [width, height] of [...Array.from(sizes, width => [width, 100]), [100, 150]]) {
+    const svg = keycapArt(width, height);
+    assert.ok(svg.includes(`viewBox="0 0 ${width} ${height}"`));
+    assert.ok(svg.includes(keycap({ width, height })));
+    assert.match(svg, /aria-hidden="true"/);
+  }
+});
 
 test("the README logo uses the four Kmap preview keycaps", () => {
   assert.equal(brand, "Kmap");
