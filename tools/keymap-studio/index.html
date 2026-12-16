@@ -114,19 +114,23 @@
 
   <section id="tray" class="tray" aria-label="Key editor" hidden>
     <div class="tray-head">
-      <div class="slots" role="group" aria-label="What to change">
-        <button id="slot-tap" aria-pressed="true"><span>tap</span><b></b></button>
-        <button id="slot-hold" aria-pressed="false"><span>hold</span><b></b></button>
+      <div class="tray-edit">
+        <div class="slots" role="group" aria-label="What to change">
+          <button id="slot-tap" aria-pressed="true"><span>tap</span><b></b></button>
+          <button id="slot-hold" aria-pressed="false"><span>hold</span><b></b></button>
+        </div>
+        <div id="tray-mods" class="tray-mods" role="group" aria-label="Pressed together with it"><span>With</span></div>
+        <button id="tray-view" type="button" aria-controls="tray-picks">Show actions</button>
       </div>
-      <div id="tray-mods" class="tray-mods" role="group" aria-label="Pressed together with it"><span>With</span></div>
-      <button id="tray-view" type="button" aria-controls="tray-picks">Show actions</button>
-      <div class="find">
-        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
-        <input id="find-key" type="search" role="combobox" aria-label="Search keys and actions" aria-keyshortcuts="/" aria-expanded="false" aria-controls="find-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search keys and actions">
-        <kbd aria-hidden="true">/</kbd>
-        <ul id="find-results" role="listbox" aria-label="Matching keys" hidden></ul>
+      <div class="tray-search">
+        <div class="find">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+          <input id="find-key" type="search" role="combobox" aria-label="Search keys and actions" aria-keyshortcuts="/" aria-expanded="false" aria-controls="find-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search keys and actions">
+          <kbd aria-hidden="true">/</kbd>
+          <ul id="find-results" role="listbox" aria-label="Matching keys" hidden></ul>
+        </div>
+        <button id="tray-close" class="ghost" aria-label="Close" title="Close (Esc)">&times;</button>
       </div>
-      <button id="tray-close" class="ghost" aria-label="Close" title="Close (Esc)">&times;</button>
     </div>
     <div id="tray-picks" class="tray-picks">
       <div id="tray-keys" class="tray-keys" role="group" aria-label="Keys to choose from"></div>
